@@ -23,7 +23,6 @@ cp "$EXT_DIR/metadata.json" "$STAGE_DIR/metadata.json"
 cp "$EXT_DIR/extension.js" "$STAGE_DIR/extension.js"
 cp "$EXT_DIR/prefs.js" "$STAGE_DIR/prefs.js"
 cp "$EXT_DIR/stylesheet.css" "$STAGE_DIR/stylesheet.css"
-cp "$EXT_DIR/contributions.js" "$STAGE_DIR/contributions.js"
 cp "$EXT_DIR/contributionData.js" "$STAGE_DIR/contributionData.js"
 cp "$EXT_DIR/schemas/org.gnome.shell.extensions.github-grid.gschema.xml" \
   "$STAGE_DIR/schemas/org.gnome.shell.extensions.github-grid.gschema.xml"

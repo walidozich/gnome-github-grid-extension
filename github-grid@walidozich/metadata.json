@@ -9,5 +9,8 @@
     "50"
   ],
   "settings-schema": "org.gnome.shell.extensions.github-grid",
-  "url": "https://github.com/walidozich/gnome-github-grid-extension"
+  "url": "https://github.com/walidozich/gnome-github-grid-extension",
+  "donations": {
+    "github": "walidozich"
+  }
 }

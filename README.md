@@ -94,7 +94,7 @@ Before uploading to `extensions.gnome.org`, verify:
 1. `./scripts/package.sh`
 2. `unzip -l dist/github-grid@walidozich.shell-extension.zip`
 3. confirm the archive contains:
-   `metadata.json`, `extension.js`, `prefs.js`, `stylesheet.css`, `contributions.js`, `contributionData.js`, and the schema files
+   `metadata.json`, `extension.js`, `prefs.js`, `stylesheet.css`, `contributionData.js`, and the schema files
 4. upload the zip through the EGO upload form
 
 ## Development Workflow
@@ -173,7 +173,6 @@ tests/manual-runtime-checklist.md
 
 ```text
 github-grid@walidozich/
-├── contributions.js
 ├── contributionData.js
 ├── extension.js
 ├── metadata.json

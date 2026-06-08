@@ -25,9 +25,9 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 const DECODER = new TextDecoder();
 
-Gio._promisify(Soup.Session.prototype, 'send_and_read_async', 'send_and_read_finish');
-
 async function fetchContributions(session, username) {
+    Gio._promisify(Soup.Session.prototype, 'send_and_read_async', 'send_and_read_finish');
+
     const message = Soup.Message.new('GET', buildContributionsUrl(username));
     message.request_headers.append('User-Agent', 'github-grid-gnome-extension');
 
@@ -59,9 +59,7 @@ class GithubGridIndicator extends PanelMenu.Button {
         this._settings = settings;
         this._session = session;
         this._refreshSourceId = null;
-        this._settingsSignals = [];
         this._isRefreshing = false;
-        this._destroyed = false;
         this._requestSerial = 0;
 
         const panelLabel = new St.Label({
@@ -134,15 +132,10 @@ class GithubGridIndicator extends PanelMenu.Button {
         });
         this.menu.addMenuItem(this._refreshItem);
 
-        this._settingsSignals.push(
-            this._settings.connect('changed::username', () => {
-                void this.refresh();
-            })
-        );
-        this._settingsSignals.push(
-            this._settings.connect('changed::refresh-interval-minutes', () => {
-                this.startAutoRefresh();
-            })
+        this._settings.connectObject(
+            'changed::username', () => void this.refresh(),
+            'changed::refresh-interval-minutes', () => this.startAutoRefresh(),
+            this
         );
 
         this.showLoadingState();
@@ -173,7 +166,7 @@ class GithubGridIndicator extends PanelMenu.Button {
 
         try {
             const result = await fetchContributions(this._session, username);
-            if (this._destroyed || requestSerial !== this._requestSerial)
+            if (requestSerial !== this._requestSerial)
                 return;
 
             if (result.days.length === 0) {
@@ -187,7 +180,7 @@ class GithubGridIndicator extends PanelMenu.Button {
             );
             this.showLoadedState(username, result);
         } catch (error) {
-            if (this._destroyed || requestSerial !== this._requestSerial)
+            if (requestSerial !== this._requestSerial)
                 return;
 
             this.showErrorState(
@@ -195,7 +188,7 @@ class GithubGridIndicator extends PanelMenu.Button {
                 error.message
             );
         } finally {
-            if (this._destroyed || requestSerial !== this._requestSerial)
+            if (requestSerial !== this._requestSerial)
                 return;
 
             this._refreshItem.setSensitive(true);
@@ -331,15 +324,11 @@ class GithubGridIndicator extends PanelMenu.Button {
     }
 
     destroy() {
-        this._destroyed = true;
         this._requestSerial += 1;
         this._isRefreshing = false;
         this.stopAutoRefresh();
 
-        for (const signalId of this._settingsSignals)
-            this._settings.disconnect(signalId);
-
-        this._settingsSignals = [];
+        this._settings.disconnectObject(this);
         this._clearGrid();
         this._content.destroy_all_children();
         this._refreshItem = null;
