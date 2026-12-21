@@ -72,7 +72,7 @@ async function fetchContributions(session, username) {
 
 const GithubGridIndicator = GObject.registerClass(
 class GithubGridIndicator extends PanelMenu.Button {
-    _init(settings, session) {
+    _init(settings, session, openPreferences) {
         super._init(0.0, 'GitHub Grid');
         this._settings = settings;
         this._session = session;
@@ -181,6 +181,10 @@ class GithubGridIndicator extends PanelMenu.Button {
         });
         this.menu.addMenuItem(this._refreshItem);
 
+        const prefsItem = new PopupMenu.PopupMenuItem('Preferences');
+        prefsItem.connect('activate', () => openPreferences());
+        this.menu.addMenuItem(prefsItem);
+
         // Re-count local commits when the popup opens, at most once a minute.
         this.menu.connect('open-state-changed', (menu, isOpen) => {
             if (isOpen && GLib.get_monotonic_time() - this._lastLocalScanUs > 60 * GLib.USEC_PER_SEC)
@@ -205,7 +209,7 @@ class GithubGridIndicator extends PanelMenu.Button {
 
         const username = this._getUsername();
         if (!username) {
-            this.showEmptyState();
+            this.showSetupState();
             return;
         }
 
@@ -393,6 +397,20 @@ class GithubGridIndicator extends PanelMenu.Button {
         );
     }
 
+    // No username yet: drop any loaded account so the panel, the reminder and
+    // local-commit rerenders cannot keep showing someone else's streak.
+    showSetupState() {
+        this._lastLoaded = null;
+        this._renderedDay = null;
+        this._clearGrid();
+        this._panelLabel.text = 'GH';
+        this._panelLabel.remove_style_class_name('github-grid-panel-pending');
+        this._setState(
+            'Set your GitHub username to start.',
+            'Use Preferences below to enter it.'
+        );
+    }
+
     showEmptyState(username = '') {
         this._clearGrid();
         const target = username ? ` for @${username}` : '';
@@ -458,7 +476,8 @@ class GithubGridIndicator extends PanelMenu.Button {
 
     restoreCachedState() {
         const cached = parseCachedResult(this._settings.get_string('cached-result'));
-        if (!cached)
+        // Never show another account's data (for example after the username changed).
+        if (!cached || cached.username !== this._getUsername())
             return false;
 
         this.showLoadedState(cached.username, cached.result);
@@ -573,7 +592,7 @@ export default class GithubGridExtension extends Extension {
             settings.reset('github-token');
 
         session = new Soup.Session();
-        indicator = new GithubGridIndicator(settings, session);
+        indicator = new GithubGridIndicator(settings, session, () => this.openPreferences());
         Main.panel.addToStatusArea('github-grid', indicator);
         indicator.startAutoRefresh();
         indicator.startClock();

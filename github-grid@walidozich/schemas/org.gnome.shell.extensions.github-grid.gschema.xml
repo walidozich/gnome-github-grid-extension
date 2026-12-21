@@ -3,9 +3,9 @@
   <schema id="org.gnome.shell.extensions.github-grid"
           path="/org/gnome/shell/extensions/github-grid/">
     <key name="username" type="s">
-      <default>'octocat'</default>
+      <default>''</default>
       <summary>GitHub username</summary>
-      <description>The GitHub account used to load contribution data.</description>
+      <description>The GitHub account used to load contribution data. Empty until the user sets it; the popup then asks for it.</description>
     </key>
     <key name="refresh-interval-minutes" type="i">
       <default>60</default>

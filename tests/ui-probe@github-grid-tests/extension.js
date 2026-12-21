@@ -66,6 +66,17 @@ export default class UiProbe extends Extension {
             return;
         }
 
+        // Fresh install (spec.md R7): empty username, cached data for another account.
+        const stateOf = () => `label=${JSON.stringify(indicator._panelLabel.text)} ` +
+            `state=${JSON.stringify(indicator._stateLabel.text)}`;
+        console.log(`PROBE fresh ${stateOf()}`);
+
+        // A real name with the network blocked: the error state, not stale data.
+        indicator._settings.set_string('username', 'octocat');
+        for (let i = 0; i < 50 && !indicator._stateLabel.text.startsWith('Unable'); i++)
+            await wait(200);
+        console.log(`PROBE offline state=${JSON.stringify(indicator._stateLabel.text)}`);
+
         console.log(`PROBE legacy-token-cleared=${indicator._settings.get_string('github-token') === ''}`);
 
         indicator.showLoadedState('octocat', syntheticResult(34, 2));
@@ -125,6 +136,12 @@ export default class UiProbe extends Extension {
             await screenshot(path.replace(/\.png$/, '-local.png'));
             indicator.menu.close(false);
         }
+
+        // Clearing the username drops the loaded account (spec.md R7).
+        indicator.showLoadedState('octocat', syntheticResult(34, 0));
+        indicator._settings.set_string('username', '');
+        await wait(200);
+        console.log(`PROBE cleared ${stateOf()} loaded=${indicator._lastLoaded !== null}`);
 
         console.log('PROBE done');
     }

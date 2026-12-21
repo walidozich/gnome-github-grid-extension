@@ -6,7 +6,7 @@ GNOME Shell extension that shows a GitHub-style contribution grid for a selected
 
 - Shows the last 365 days of GitHub contribution activity
 - Renders a GitHub-style grid directly in the GNOME top bar popup
-- Uses a configurable GitHub username
+- Uses a configurable GitHub username; a fresh install asks for it (no default account)
 - Supports manual refresh and timed background refresh
 - Displays summary data including total contributions, peak day, and longest streak
 - Shows your current streak and daily goal in the top bar (`🔥 12 · 1/3`), in amber while today is still under the goal
@@ -162,7 +162,7 @@ If GNOME Shell appears to hold stale module state on Wayland after code changes,
 
 The extension stores these settings:
 
-- `username` controls the GitHub account shown in the popup
+- `username` controls the GitHub account shown in the popup; empty by default, which shows a "Set your GitHub username to start." prompt
 - `refresh-interval-minutes` controls background refresh timing
 - `daily-goal` and `rest-days` control the streak and goal shown in the top bar
 - `reminder-enabled`, `reminder-hour`, `reminder-minute` control the evening reminder; `reminder-last-sent` keeps it to once a day
@@ -204,7 +204,7 @@ Run the GNOME Shell runtime smoke test with:
 tests/shell-runtime-smoke.sh
 ```
 
-It boots a throwaway headless GNOME Shell (isolated `HOME` and D-Bus session, your real session is untouched), enables the extension with a cached grid, and fails unless the extension reaches `ACTIVE` with no JS errors. A test-only probe extension (`tests/ui-probe@github-grid-tests`, never shipped) then feeds the real indicator a synthetic history and checks the top bar label, the evening reminder (none before the reminder time, exactly one after, none once the goal is met), the midnight rollover, the legacy token wipe, and a real local commit raising today's count. Finally it opens the preferences window and fails on any JS or markup error. Set `PROBE_SCREENSHOT=/absolute/path.png` to also save a screenshot with the popup open. It tests against whatever `gnome-shell` is installed, so it catches both a missing `shell-version` entry and Shell APIs removed in a new release.
+It boots a throwaway headless GNOME Shell (isolated `HOME` and D-Bus session, your real session is untouched), enables the extension with a cached grid, and fails unless the extension reaches `ACTIVE` with no JS errors. A test-only probe extension (`tests/ui-probe@github-grid-tests`, never shipped) then feeds the real indicator a synthetic history and checks the top bar label, the evening reminder (none before the reminder time, exactly one after, none once the goal is met), the midnight rollover, the legacy token wipe, a real local commit raising today's count, the fresh-install username prompt, and the offline error state (the test blocks the network with a dead proxy, so it never reaches GitHub). Finally it opens the preferences window and fails on any JS or markup error. Set `PROBE_SCREENSHOT=/absolute/path.png` to also save a screenshot with the popup open. It tests against whatever `gnome-shell` is installed, so it catches both a missing `shell-version` entry and Shell APIs removed in a new release.
 
 ```mermaid
 flowchart LR

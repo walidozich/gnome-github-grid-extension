@@ -41,7 +41,7 @@ git -C "$PROBE_LOCAL_REPO" config user.email probe@example.com
 git -C "$PROBE_LOCAL_REPO" config user.name Probe
 git -C "$PROBE_LOCAL_REPO" commit -q --allow-empty -m "today's work"
 LOG="$TMP_HOME/shell.log"
-export UUID PROBE_UUID EXT_DIR CACHE LOG
+export UUID PROBE_UUID EXT_DIR CACHE LOG TMP_HOME
 
 STATE="$(dbus-run-session -- bash -c '
   gsettings set org.gnome.shell welcome-dialog-last-shown-version "999"
@@ -51,9 +51,14 @@ STATE="$(dbus-run-session -- bash -c '
   # Legacy token from version 2 or earlier; the extension must wipe it (spec.md R5).
   gsettings --schemadir "$EXT_DIR/schemas" \
     set org.gnome.shell.extensions.github-grid github-token "fake-legacy-token"
-  # Empty username: no network request can overwrite what the probe injects.
+  # Fresh-install default (spec.md R7), read before anything sets it.
   gsettings --schemadir "$EXT_DIR/schemas" \
-    set org.gnome.shell.extensions.github-grid username ""
+    get org.gnome.shell.extensions.github-grid username >"$TMP_HOME/default-username"
+  # Dead proxy: every fetch fails fast, so the test never reaches GitHub and
+  # the error path is exercised. Data the probe injects is never overwritten.
+  gsettings set org.gnome.system.proxy mode "manual"
+  gsettings set org.gnome.system.proxy.https host "127.0.0.1"
+  gsettings set org.gnome.system.proxy.https port 9
   gnome-shell --headless --virtual-monitor 1280x800 >"$LOG" 2>&1 &
   PID=$!
   STATE="State: TIMEOUT"
@@ -88,6 +93,13 @@ else
     if grep -qF "PROBE $1" "$LOG"; then echo "ok   $1"; else echo "FAIL expected: PROBE $1"; FAILED=1; fi
   }
   grep -E "PROBE" "$LOG" | sed 's/.*PROBE/  probe:/'
+  if [[ "$(cat "$TMP_HOME/default-username")" == "''" ]]; then
+    echo "ok   default username is empty"
+  else
+    echo "FAIL default username is $(cat "$TMP_HOME/default-username"), expected ''"; FAILED=1
+  fi
+  expect_probe 'fresh label="GH" state="Set your GitHub username to start."'
+  expect_probe 'offline state="Unable to load @octocat."'
   expect_probe 'legacy-token-cleared=true'
   expect_probe 'met label="🔥 35 · 2/1" pending=false best="Personal best: 35 days"'
   expect_probe 'pending label="🔥 34 · 0/1" pending=true best="Personal best: 34 days"'
@@ -98,6 +110,7 @@ else
   expect_probe 'rollover label="🔥 34 · 0/1" pending=true'
   expect_probe 'local label="🔥 35 · 1/1" pending=false'
   expect_probe 'local-line="Local unpushed today: 1 (1 repo scanned)"'
+  expect_probe 'cleared label="GH" state="Set your GitHub username to start." loaded=false'
   expect_probe 'done'
   if [[ -n "$PREFS_ERRORS" ]]; then
     echo "FAIL preferences window logged errors:"; echo "$PREFS_ERRORS"; FAILED=1
