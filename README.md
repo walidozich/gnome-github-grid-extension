@@ -188,6 +188,7 @@ Run the local smoke tests with:
 
 ```bash
 pnpm lint
+bash tests/repo-modes-smoke.sh
 gjs -m tests/contributions-smoke.js
 gjs -m tests/motivation-smoke.js
 gjs -m tests/reminder-smoke.js
