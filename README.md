@@ -12,7 +12,9 @@ GNOME Shell extension that shows a GitHub-style contribution grid for a selected
 - Shows your current streak and daily goal in the top bar (`🔥 12 · 1/3`), in amber while today is still under the goal
 - Rest days you choose never break a streak; today at 0 only breaks it after midnight
 - Popup shows how close you are to your best streak and this week vs the same days last week
-- Includes a preferences window for username, refresh interval, daily goal, and rest days
+- Evening "Streak at risk" notification (default 20:00, once a day) when today's goal is not met yet; never on rest days
+- Top bar switches to the new day at midnight without waiting for the next refresh
+- Includes a preferences window for username, refresh interval, daily goal, rest days, and the reminder time
 
 ## Architecture
 
@@ -20,12 +22,14 @@ GNOME Shell extension that shows a GitHub-style contribution grid for a selected
 flowchart LR
     GH[(github.com<br/>/users/NAME/contributions)] -->|HTTPS GET, libsoup 3| EXT
     subgraph Shell[GNOME Shell process]
-        EXT[extension.js<br/>panel label, popup, refresh timer]
-        DATA[contributionData.js<br/>parsing, streaks, goal, week stats]
+        EXT[extension.js<br/>panel label, popup, refresh timer, 60 s clock]
+        TRAY[GNOME message tray]
+        EXT -->|streak-at-risk notification| TRAY
+        DATA[contributionData.js<br/>parsing, streaks, goal, week stats, reminder rules]
         EXT --> DATA
     end
     subgraph Prefs[Preferences process]
-        PREFS[prefs.js<br/>username, interval, goal, rest days]
+        PREFS[prefs.js<br/>username, interval, goal, rest days, reminder]
     end
     PREFS -->|writes| GS[(GSettings<br/>org.gnome.shell.extensions.github-grid)]
     GS -->|changed:: signals| EXT
@@ -174,6 +178,7 @@ Run the local smoke tests with:
 pnpm lint
 gjs -m tests/contributions-smoke.js
 gjs -m tests/motivation-smoke.js
+gjs -m tests/reminder-smoke.js
 glib-compile-schemas github-grid@walidozich/schemas
 ```
 
@@ -185,7 +190,7 @@ Run the GNOME Shell runtime smoke test with:
 tests/shell-runtime-smoke.sh
 ```
 
-It boots a throwaway headless GNOME Shell (isolated `HOME` and D-Bus session, your real session is untouched), enables the extension with a cached grid, and fails unless the extension reaches `ACTIVE` with no JS errors. A test-only probe extension (`tests/ui-probe@github-grid-tests`, never shipped) then feeds the real indicator a synthetic history and checks the top bar label. Set `PROBE_SCREENSHOT=/absolute/path.png` to also save a screenshot with the popup open. It tests against whatever `gnome-shell` is installed, so it catches both a missing `shell-version` entry and Shell APIs removed in a new release.
+It boots a throwaway headless GNOME Shell (isolated `HOME` and D-Bus session, your real session is untouched), enables the extension with a cached grid, and fails unless the extension reaches `ACTIVE` with no JS errors. A test-only probe extension (`tests/ui-probe@github-grid-tests`, never shipped) then feeds the real indicator a synthetic history and checks the top bar label, the evening reminder (none before the reminder time, exactly one after, none once the goal is met), and the midnight rollover. Set `PROBE_SCREENSHOT=/absolute/path.png` to also save a screenshot with the popup open. It tests against whatever `gnome-shell` is installed, so it catches both a missing `shell-version` entry and Shell APIs removed in a new release.
 
 ```mermaid
 flowchart LR

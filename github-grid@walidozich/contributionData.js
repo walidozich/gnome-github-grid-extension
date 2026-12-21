@@ -268,3 +268,22 @@ export function formatWeekComparison({thisWeek, lastWeek}) {
     const sign = diff < 0 ? '-' : '+';
     return `This week: ${thisWeek} | same days last week: ${lastWeek} (${sign}${Math.abs(diff)})`;
 }
+
+// --- Streak-at-risk reminder (spec.md R4) ---
+
+export function isReminderDue({enabled, today, lastSent, nowMinutes, reminderMinutes}) {
+    return enabled && lastSent !== today && nowMinutes >= reminderMinutes;
+}
+
+export function formatReminder(streak, todayCount, goal) {
+    if (streak > 0) {
+        return {
+            title: 'Streak at risk',
+            body: `Your ${streak}-day streak ends at midnight. ${todayCount}/${goal} today.`,
+        };
+    }
+    return {
+        title: 'Start a streak today',
+        body: `${todayCount}/${goal} contributions so far.`,
+    };
+}

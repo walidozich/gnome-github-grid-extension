@@ -28,6 +28,21 @@ function syntheticResult(streakDays, todayCount) {
     };
 }
 
+function reminderNotifications() {
+    return Main.messageTray.getSources()
+        .filter(source => source.title === 'GitHub Grid')
+        .flatMap(source => source.notifications);
+}
+
+async function screenshot(path) {
+    const file = Gio.File.new_for_path(path);
+    const stream = file.replace(null, false, Gio.FileCreateFlags.NONE, null);
+    await new Shell.Screenshot().screenshot(false, stream);
+    stream.close(null);
+}
+
+const wait = ms => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => resolve()));
+
 function report(step, indicator) {
     const label = indicator._panelLabel;
     console.log(`PROBE ${step} label=${JSON.stringify(label.text)} ` +
@@ -60,13 +75,41 @@ export default class UiProbe extends Extension {
         const path = GLib.getenv('PROBE_SCREENSHOT');
         if (path) {
             indicator.menu.open(false);
-            await new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, 500, () => resolve()));
-            const file = Gio.File.new_for_path(path);
-            const stream = file.replace(null, false, Gio.FileCreateFlags.NONE, null);
-            await new Shell.Screenshot().screenshot(false, stream);
-            stream.close(null);
+            await wait(500);
+            await screenshot(path);
             indicator.menu.close(false);
         }
+
+        // Reminder (spec.md R4), default time 20:00, panel data still "pending".
+        const now = GLib.DateTime.new_now_local();
+        const at = (hour, minute) => GLib.DateTime.new_local(
+            now.get_year(), now.get_month(), now.get_day_of_month(), hour, minute, 0);
+        for (const [hour, minute] of [[19, 59], [20, 0], [20, 1]]) {
+            await indicator.onClockTick(at(hour, minute));
+            const sent = reminderNotifications();
+            const last = sent[sent.length - 1];
+            console.log(`PROBE reminder ${hour}:${String(minute).padStart(2, '0')} count=${sent.length}` +
+                (last ? ` title=${JSON.stringify(last.title)} body=${JSON.stringify(last.body)}` : ''));
+        }
+        // Goal met: a due reminder is consumed but nothing is sent.
+        indicator._settings.set_string('reminder-last-sent', '');
+        indicator.showLoadedState('octocat', syntheticResult(34, 2));
+        await indicator.onClockTick(at(20, 2));
+        console.log(`PROBE reminder-met count=${reminderNotifications().length} ` +
+            `last-sent-today=${indicator._settings.get_string('reminder-last-sent') === now.format('%Y-%m-%d')}`);
+
+        // Midnight rollover: panel rendered "yesterday" is redrawn on the next tick.
+        indicator.showLoadedState('octocat', syntheticResult(34, 0));
+        indicator._renderedDay = now.add_days(-1).format('%Y-%m-%d');
+        indicator._panelLabel.text = 'STALE';
+        await indicator.onClockTick(at(0, 1));
+        report('rollover', indicator);
+
+        if (path) {
+            await wait(800);
+            await screenshot(path.replace(/\.png$/, '-reminder.png'));
+        }
+
         console.log('PROBE done');
     }
 

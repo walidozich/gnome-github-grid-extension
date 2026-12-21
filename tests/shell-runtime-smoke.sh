@@ -3,7 +3,7 @@
 # enables the extension with a cached grid, and fails unless it is ACTIVE
 # with no JS errors. Catches shell-version gaps and removed Shell APIs.
 # A test-only probe extension then drives the real indicator and checks the
-# top bar label against spec.md R3.
+# top bar label (spec.md R3) and the streak-at-risk reminder (spec.md R4).
 #
 # Usage: tests/shell-runtime-smoke.sh [extension-dir]
 #   PROBE_SCREENSHOT=/abs/path.png  also save a screenshot with the popup open
@@ -73,6 +73,11 @@ else
   grep -E "PROBE" "$LOG" | sed 's/.*PROBE/  probe:/'
   expect_probe 'met label="🔥 35 · 2/1" pending=false best="Personal best: 35 days"'
   expect_probe 'pending label="🔥 34 · 0/1" pending=true best="Personal best: 34 days"'
+  expect_probe 'reminder 19:59 count=0'
+  expect_probe 'reminder 20:00 count=1 title="Streak at risk" body="Your 34-day streak ends at midnight. 0/1 today."'
+  expect_probe 'reminder 20:01 count=1 title="Streak at risk"'
+  expect_probe 'reminder-met count=1 last-sent-today=true'
+  expect_probe 'rollover label="🔥 34 · 0/1" pending=true'
   expect_probe 'done'
 fi
 if [[ "$FAILED" -ne 0 ]]; then

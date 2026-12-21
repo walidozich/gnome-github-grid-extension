@@ -28,6 +28,28 @@
       <summary>Rest days</summary>
       <description>Weekdays (0 = Sunday to 6 = Saturday) that never break a streak.</description>
     </key>
+    <key name="reminder-enabled" type="b">
+      <default>true</default>
+      <summary>Streak-at-risk reminder</summary>
+      <description>Send a notification in the evening if today's goal is not met yet.</description>
+    </key>
+    <key name="reminder-hour" type="i">
+      <range min="0" max="23"/>
+      <default>20</default>
+      <summary>Reminder hour</summary>
+      <description>Local hour (0 to 23) at which the reminder is sent.</description>
+    </key>
+    <key name="reminder-minute" type="i">
+      <range min="0" max="59"/>
+      <default>0</default>
+      <summary>Reminder minute</summary>
+      <description>Minute (0 to 59) at which the reminder is sent.</description>
+    </key>
+    <key name="reminder-last-sent" type="s">
+      <default>''</default>
+      <summary>Last reminder date</summary>
+      <description>Internal: local date (YYYY-MM-DD) of the last reminder check, so it runs once per day.</description>
+    </key>
     <key name="cached-result" type="s">
       <default>''</default>
       <summary>Cached contribution result</summary>

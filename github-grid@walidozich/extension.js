@@ -12,12 +12,14 @@ import {
     computeStreaks,
     formatContributionLabel,
     formatPanelLabel,
+    formatReminder,
     formatWeekComparison,
     getContributionRange,
     getPersonalBestLine,
     getTodayCount,
     getTodayStatus,
     getWeekComparison,
+    isReminderDue,
     isRestDay,
     isValidUsername,
     normalizeUsername,
@@ -28,6 +30,7 @@ import {
     summarizeContributions,
 } from './contributionData.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
@@ -75,6 +78,9 @@ class GithubGridIndicator extends PanelMenu.Button {
         this._isRefreshing = false;
         this._requestSerial = 0;
         this._lastLoaded = null;
+        this._renderedDay = null;
+        this._clockSourceId = null;
+        this._notificationSource = null;
 
         this._panelLabel = new St.Label({
             text: 'GH',
@@ -243,6 +249,76 @@ class GithubGridIndicator extends PanelMenu.Button {
         GLib.Source.set_name_by_id(this._refreshSourceId, '[github-grid] auto-refresh');
     }
 
+    // Ticks every minute rather than once at the target time: GLib timeouts
+    // pause during suspend, so one long timer would fire late after resume.
+    startClock() {
+        this.stopClock();
+        this._clockSourceId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 60, () => {
+            this.onClockTick(GLib.DateTime.new_now_local())
+                .catch(error => console.error(`[github-grid] clock tick failed: ${error.message}`));
+            return GLib.SOURCE_CONTINUE;
+        });
+        GLib.Source.set_name_by_id(this._clockSourceId, '[github-grid] clock');
+    }
+
+    stopClock() {
+        if (this._clockSourceId !== null) {
+            GLib.Source.remove(this._clockSourceId);
+            this._clockSourceId = null;
+        }
+    }
+
+    async onClockTick(now) {
+        const today = now.format('%Y-%m-%d');
+
+        if (this._lastLoaded && today !== this._renderedDay) {
+            this._rerenderLastLoaded();
+            void this.refresh();
+        }
+
+        const due = isReminderDue({
+            enabled: this._settings.get_boolean('reminder-enabled'),
+            today,
+            lastSent: this._settings.get_string('reminder-last-sent'),
+            nowMinutes: now.get_hour() * 60 + now.get_minute(),
+            reminderMinutes: this._settings.get_int('reminder-hour') * 60 +
+                this._settings.get_int('reminder-minute'),
+        });
+        if (!due || !this._lastLoaded)
+            return;
+
+        // Mark first so a slow refresh cannot lead to a second reminder.
+        this._settings.set_string('reminder-last-sent', today);
+        await this.refresh();
+
+        // The indicator may have been destroyed while the refresh ran.
+        if (!this._lastLoaded)
+            return;
+
+        const info = this._computeToday(this._lastLoaded.result, today);
+        if (info.status === 'pending')
+            this._notify(formatReminder(info.streaks.current, info.todayCount, info.goal));
+    }
+
+    _notify({title, body}) {
+        if (!this._notificationSource) {
+            this._notificationSource = new MessageTray.Source({
+                title: 'GitHub Grid',
+                iconName: 'alarm-symbolic',
+            });
+            this._notificationSource.connect('destroy', () => {
+                this._notificationSource = null;
+            });
+            Main.messageTray.add(this._notificationSource);
+        }
+
+        this._notificationSource.addNotification(new MessageTray.Notification({
+            source: this._notificationSource,
+            title,
+            body,
+        }));
+    }
+
     stopAutoRefresh() {
         if (this._refreshSourceId !== null) {
             GLib.Source.remove(this._refreshSourceId);
@@ -277,11 +353,8 @@ class GithubGridIndicator extends PanelMenu.Button {
         );
 
         const today = GLib.DateTime.new_now_local().format('%Y-%m-%d');
-        const goal = this._settings.get_int('daily-goal');
-        const restDays = this._settings.get_value('rest-days').deepUnpack();
-        const streaks = computeStreaks(result.days, today, restDays);
-        const todayCount = getTodayCount(result.days, today);
-        const status = getTodayStatus(todayCount, goal, isRestDay(today, restDays));
+        const {goal, streaks, todayCount, status} = this._computeToday(result, today);
+        this._renderedDay = today;
 
         this._panelLabel.text = formatPanelLabel(streaks.current, todayCount, goal);
         if (status === 'pending')
@@ -292,6 +365,15 @@ class GithubGridIndicator extends PanelMenu.Button {
         this._summaryLabel.text = `Total: ${result.total} | Peak day: ${result.maxCount} | Longest streak: ${streaks.longest}`;
         this._setMotivationLine(this._bestLabel, getPersonalBestLine(streaks.current, streaks.longest));
         this._setMotivationLine(this._weekLabel, formatWeekComparison(getWeekComparison(result.days, today)));
+    }
+
+    _computeToday(result, today) {
+        const goal = this._settings.get_int('daily-goal');
+        const restDays = this._settings.get_value('rest-days').deepUnpack();
+        const streaks = computeStreaks(result.days, today, restDays);
+        const todayCount = getTodayCount(result.days, today);
+        const status = getTodayStatus(todayCount, goal, isRestDay(today, restDays));
+        return {goal, streaks, todayCount, status};
     }
 
     _setMotivationLine(label, text) {
@@ -388,6 +470,9 @@ class GithubGridIndicator extends PanelMenu.Button {
         this._requestSerial += 1;
         this._isRefreshing = false;
         this.stopAutoRefresh();
+        this.stopClock();
+        this._notificationSource?.destroy();
+        this._notificationSource = null;
 
         this._settings.disconnectObject(this);
         this._clearGrid();
@@ -416,6 +501,7 @@ export default class GithubGridExtension extends Extension {
         indicator = new GithubGridIndicator(this.getSettings(), session);
         Main.panel.addToStatusArea('github-grid', indicator);
         indicator.startAutoRefresh();
+        indicator.startClock();
         indicator.restoreCachedState();
         void indicator.refresh();
     }

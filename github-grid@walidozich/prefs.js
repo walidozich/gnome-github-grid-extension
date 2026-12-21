@@ -1,5 +1,6 @@
 import Adw from 'gi://Adw';
 import GLib from 'gi://GLib';
+import GObject from 'gi://GObject';
 import Gtk from 'gi://Gtk';
 
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
@@ -98,8 +99,41 @@ export default class GithubGridPreferences extends ExtensionPreferences {
         });
         tokenGroup.add(tokenRow);
 
+        const reminderGroup = new Adw.PreferencesGroup({
+            title: 'Evening Reminder',
+            description: 'Once a day, if today\'s goal is not met yet. Never on rest days.',
+        });
+
+        const reminderRow = new Adw.SwitchRow({
+            title: 'Streak-at-Risk Notification',
+            active: settings.get_boolean('reminder-enabled'),
+        });
+        reminderRow.connect('notify::active', row => {
+            settings.set_boolean('reminder-enabled', row.active);
+        });
+        reminderGroup.add(reminderRow);
+
+        for (const [key, title, upper] of [['reminder-hour', 'Hour', 23], ['reminder-minute', 'Minute', 59]]) {
+            const timeRow = new Adw.SpinRow({
+                title,
+                adjustment: new Gtk.Adjustment({
+                    lower: 0,
+                    upper,
+                    step_increment: 1,
+                    page_increment: 5,
+                    value: settings.get_int(key),
+                }),
+            });
+            timeRow.connect('changed', row => {
+                settings.set_int(key, row.get_value());
+            });
+            reminderRow.bind_property('active', timeRow, 'sensitive', GObject.BindingFlags.SYNC_CREATE);
+            reminderGroup.add(timeRow);
+        }
+
         page.add(generalGroup);
         page.add(goalGroup);
+        page.add(reminderGroup);
         page.add(tokenGroup);
         window.add(page);
     }
