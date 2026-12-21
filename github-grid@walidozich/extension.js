@@ -424,10 +424,6 @@ class GithubGridIndicator extends PanelMenu.Button {
         return Math.max(5, this._settings.get_int('refresh-interval-minutes'));
     }
 
-    _getGithubToken() {
-        return this._settings.get_string('github-token').trim();
-    }
-
     _clearGrid() {
         this._grid.destroy_all_children();
         this._grid.hide();
@@ -497,8 +493,13 @@ let session = null;
 
 export default class GithubGridExtension extends Extension {
     enable() {
+        const settings = this.getSettings();
+        // Versions 2 and earlier could store a token in plaintext dconf; wipe it.
+        if (settings.get_string('github-token') !== '')
+            settings.reset('github-token');
+
         session = new Soup.Session();
-        indicator = new GithubGridIndicator(this.getSettings(), session);
+        indicator = new GithubGridIndicator(settings, session);
         Main.panel.addToStatusArea('github-grid', indicator);
         indicator.startAutoRefresh();
         indicator.startClock();

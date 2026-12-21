@@ -158,17 +158,16 @@ If GNOME Shell appears to hold stale module state on Wayland after code changes,
 
 The extension stores these settings:
 
-- `username`
-- `refresh-interval-minutes`
-- `github-token`
-- `cached-result`
-
-Current behavior:
-
 - `username` controls the GitHub account shown in the popup
 - `refresh-interval-minutes` controls background refresh timing
-- `github-token` is reserved for future authenticated API support
+- `daily-goal` and `rest-days` control the streak and goal shown in the top bar
+- `reminder-enabled`, `reminder-hour`, `reminder-minute` control the evening reminder; `reminder-last-sent` keeps it to once a day
 - `cached-result` stores the last successful payload for faster startup
+- `github-token` is a legacy key: a token saved by version 2 or earlier is wiped on enable, and nothing reads it
+
+## Private Contributions
+
+The extension needs no token. To count work in private repositories, turn on **Include private contributions on my profile** at [github.com/settings/profile](https://github.com/settings/profile) (under *Contributions & activity*). GitHub then adds private contribution counts, never repository names, to the public calendar the extension reads. The preferences window links there too.
 
 ## Testing
 

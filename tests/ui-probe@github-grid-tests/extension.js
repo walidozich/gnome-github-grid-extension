@@ -66,6 +66,8 @@ export default class UiProbe extends Extension {
             return;
         }
 
+        console.log(`PROBE legacy-token-cleared=${indicator._settings.get_string('github-token') === ''}`);
+
         indicator.showLoadedState('octocat', syntheticResult(34, 2));
         report('met', indicator);
 

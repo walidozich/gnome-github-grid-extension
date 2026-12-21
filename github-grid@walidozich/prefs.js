@@ -85,19 +85,21 @@ export default class GithubGridPreferences extends ExtensionPreferences {
             goalGroup.add(restRow);
         }
 
-        const tokenGroup = new Adw.PreferencesGroup({
-            title: 'Future Authentication',
-            description: 'The token is stored for future authenticated GitHub API work. The current MVP still uses the public contributions endpoint.',
+        const privateGroup = new Adw.PreferencesGroup({
+            title: 'Private Contributions',
+            description: 'To count work in private repositories, turn on "Include private contributions on my profile" in your GitHub profile settings. GitHub then adds private contribution counts (never repository names) to the public calendar this extension reads. No token is needed.',
         });
 
-        const tokenRow = new Adw.PasswordEntryRow({
-            title: 'GitHub Token',
-            text: settings.get_string('github-token'),
+        const privateRow = new Adw.ActionRow({
+            title: 'GitHub Profile Settings',
+            subtitle: 'github.com/settings/profile, under Contributions & activity',
         });
-        tokenRow.connect('changed', row => {
-            settings.set_string('github-token', row.text.trim());
-        });
-        tokenGroup.add(tokenRow);
+        privateRow.add_suffix(new Gtk.LinkButton({
+            label: 'Open',
+            uri: 'https://github.com/settings/profile',
+            valign: Gtk.Align.CENTER,
+        }));
+        privateGroup.add(privateRow);
 
         const reminderGroup = new Adw.PreferencesGroup({
             title: 'Evening Reminder',
@@ -134,7 +136,7 @@ export default class GithubGridPreferences extends ExtensionPreferences {
         page.add(generalGroup);
         page.add(goalGroup);
         page.add(reminderGroup);
-        page.add(tokenGroup);
+        page.add(privateGroup);
         window.add(page);
     }
 }

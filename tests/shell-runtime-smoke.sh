@@ -39,6 +39,9 @@ STATE="$(dbus-run-session -- bash -c '
   gsettings set org.gnome.shell enabled-extensions "[\"$UUID\", \"$PROBE_UUID\"]"
   gsettings --schemadir "$EXT_DIR/schemas" \
     set org.gnome.shell.extensions.github-grid cached-result "$CACHE"
+  # Legacy token from version 2 or earlier; the extension must wipe it (spec.md R5).
+  gsettings --schemadir "$EXT_DIR/schemas" \
+    set org.gnome.shell.extensions.github-grid github-token "fake-legacy-token"
   # Empty username: no network request can overwrite what the probe injects.
   gsettings --schemadir "$EXT_DIR/schemas" \
     set org.gnome.shell.extensions.github-grid username ""
@@ -71,6 +74,7 @@ else
     if grep -qF "PROBE $1" "$LOG"; then echo "ok   $1"; else echo "FAIL expected: PROBE $1"; FAILED=1; fi
   }
   grep -E "PROBE" "$LOG" | sed 's/.*PROBE/  probe:/'
+  expect_probe 'legacy-token-cleared=true'
   expect_probe 'met label="🔥 35 · 2/1" pending=false best="Personal best: 35 days"'
   expect_probe 'pending label="🔥 34 · 0/1" pending=true best="Personal best: 34 days"'
   expect_probe 'reminder 19:59 count=0'

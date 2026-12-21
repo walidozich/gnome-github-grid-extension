@@ -14,8 +14,8 @@
     </key>
     <key name="github-token" type="s">
       <default>''</default>
-      <summary>GitHub token</summary>
-      <description>Optional token reserved for future authenticated requests.</description>
+      <summary>Legacy GitHub token (unused)</summary>
+      <description>Kept only so the extension can wipe a token saved by version 2 or earlier. Always reset on enable; never read for requests.</description>
     </key>
     <key name="daily-goal" type="i">
       <range min="1" max="50"/>

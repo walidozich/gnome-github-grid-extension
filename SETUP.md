@@ -9,7 +9,7 @@ How to run, test, and package the GitHub Grid extension locally.
 - `zip` (only for packaging).
 - Node 24 and pnpm 10 (only for linting): `pnpm install`, then `pnpm lint`.
 
-No environment variables, database, or external accounts are needed. The extension reads public GitHub data; the optional GitHub token is entered in the preferences window, never in a file.
+No environment variables, database, or external accounts are needed. The extension reads public GitHub data and stores no credentials. To count private-repo work, enable "Include private contributions on my profile" at https://github.com/settings/profile.
 
 ## Install the dev copy
 
