@@ -9,6 +9,7 @@ import {
     getTodayCount,
     getTodayStatus,
     getWeekComparison,
+    withLocalToday,
 } from '../github-grid@walidozich/contributionData.js';
 
 let failures = 0;
@@ -110,6 +111,20 @@ check('week line down', formatWeekComparison({thisWeek: 1, lastWeek: 4}),
     'This week: 1 | same days last week: 4 (-3)');
 check('week line equal', formatWeekComparison({thisWeek: 2, lastWeek: 2}),
     'This week: 2 | same days last week: 2 (+0)');
+
+// --- Local unpushed commits add to today (spec.md R6) ---
+check('local commits add to today',
+    withLocalToday(daysFrom('2026-12-20', [1, 0]), '2026-12-21', 2),
+    daysFrom('2026-12-20', [1, 2]));
+check('today missing from GitHub data gets added',
+    withLocalToday(daysFrom('2026-12-19', [1, 1]), '2026-12-21', 3),
+    [...daysFrom('2026-12-19', [1, 1]), {date: '2026-12-21', count: 3}]);
+check('no local commits leaves data unchanged',
+    withLocalToday(daysFrom('2026-12-20', [1, 4]), '2026-12-21', 0),
+    daysFrom('2026-12-20', [1, 4]));
+check('local commit after a gap starts the streak today',
+    computeStreaks(withLocalToday(daysFrom('2026-12-18', [1, 0, 0, 0]), '2026-12-21', 1), '2026-12-21', []),
+    {current: 1, longest: 1});
 
 if (failures > 0) {
     print(`${failures} motivation test(s) failed.`);

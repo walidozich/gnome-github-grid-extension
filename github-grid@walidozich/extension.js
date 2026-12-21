@@ -21,6 +21,7 @@ import {
     getWeekComparison,
     isReminderDue,
     isRestDay,
+    withLocalToday,
     isValidUsername,
     normalizeUsername,
     parseCachedResult,
@@ -29,6 +30,7 @@ import {
     serializeCachedResult,
     summarizeContributions,
 } from './contributionData.js';
+import {countLocalCommits} from './localCommits.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
@@ -81,6 +83,9 @@ class GithubGridIndicator extends PanelMenu.Button {
         this._renderedDay = null;
         this._clockSourceId = null;
         this._notificationSource = null;
+        this._local = {date: null, count: 0, repos: 0, error: null};
+        this._localCancellable = null;
+        this._lastLocalScanUs = 0;
 
         this._panelLabel = new St.Label({
             text: 'GH',
@@ -138,6 +143,13 @@ class GithubGridIndicator extends PanelMenu.Button {
             visible: false,
         });
 
+        this._localLabel = new St.Label({
+            text: '',
+            style_class: 'github-grid-motivation',
+            x_align: Clutter.ActorAlign.START,
+            visible: false,
+        });
+
         this._gridFrame = new St.BoxLayout({
             style_class: 'github-grid-frame',
             x_expand: true,
@@ -156,6 +168,7 @@ class GithubGridIndicator extends PanelMenu.Button {
         this._content.add_child(this._summaryLabel);
         this._content.add_child(this._bestLabel);
         this._content.add_child(this._weekLabel);
+        this._content.add_child(this._localLabel);
         this._content.add_child(this._gridFrame);
         popupItem.add_child(this._content);
         this.menu.addMenuItem(popupItem);
@@ -164,15 +177,22 @@ class GithubGridIndicator extends PanelMenu.Button {
 
         this._refreshItem = new PopupMenu.PopupMenuItem('Refresh now');
         this._refreshItem.connect('activate', () => {
-            void this.refresh();
+            void this.refreshAll();
         });
         this.menu.addMenuItem(this._refreshItem);
+
+        // Re-count local commits when the popup opens, at most once a minute.
+        this.menu.connect('open-state-changed', (menu, isOpen) => {
+            if (isOpen && GLib.get_monotonic_time() - this._lastLocalScanUs > 60 * GLib.USEC_PER_SEC)
+                void this.refreshLocalCommits();
+        });
 
         this._settings.connectObject(
             'changed::username', () => void this.refresh(),
             'changed::refresh-interval-minutes', () => this.startAutoRefresh(),
             'changed::daily-goal', () => this._rerenderLastLoaded(),
             'changed::rest-days', () => this._rerenderLastLoaded(),
+            'changed::local-repo-folders', () => void this.refreshLocalCommits(),
             this
         );
 
@@ -233,6 +253,44 @@ class GithubGridIndicator extends PanelMenu.Button {
         }
     }
 
+    async refreshAll() {
+        await Promise.all([this.refresh(), this.refreshLocalCommits()]);
+    }
+
+    async refreshLocalCommits() {
+        const folders = this._settings.get_strv('local-repo-folders');
+        const today = GLib.DateTime.new_now_local().format('%Y-%m-%d');
+
+        this._localCancellable?.cancel();
+        if (folders.length === 0) {
+            this._localCancellable = null;
+            this._local = {date: today, count: 0, repos: 0, error: null};
+            this._rerenderLastLoaded();
+            return;
+        }
+
+        const cancellable = new Gio.Cancellable();
+        this._localCancellable = cancellable;
+        let local;
+        try {
+            const {count, repos} = await countLocalCommits(folders, today, cancellable);
+            local = {date: today, count, repos, error: null};
+        } catch (error) {
+            // Superseded by a newer scan, or the indicator was destroyed.
+            if (error.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                return;
+            local = {date: today, count: 0, repos: 0, error: error.message};
+        }
+
+        // A newer scan started (or the indicator was destroyed) while this one ran.
+        if (this._localCancellable !== cancellable)
+            return;
+        this._local = local;
+        this._localCancellable = null;
+        this._lastLocalScanUs = GLib.get_monotonic_time();
+        this._rerenderLastLoaded();
+    }
+
     startAutoRefresh() {
         this.stopAutoRefresh();
 
@@ -241,7 +299,7 @@ class GithubGridIndicator extends PanelMenu.Button {
             GLib.PRIORITY_DEFAULT,
             minutes * 60,
             () => {
-                void this.refresh();
+                void this.refreshAll();
                 return GLib.SOURCE_CONTINUE;
             }
         );
@@ -273,7 +331,7 @@ class GithubGridIndicator extends PanelMenu.Button {
 
         if (this._lastLoaded && today !== this._renderedDay) {
             this._rerenderLastLoaded();
-            void this.refresh();
+            void this.refreshAll();
         }
 
         const due = isReminderDue({
@@ -289,7 +347,7 @@ class GithubGridIndicator extends PanelMenu.Button {
 
         // Mark first so a slow refresh cannot lead to a second reminder.
         this._settings.set_string('reminder-last-sent', today);
-        await this.refresh();
+        await this.refreshAll();
 
         // The indicator may have been destroyed while the refresh ran.
         if (!this._lastLoaded)
@@ -365,13 +423,25 @@ class GithubGridIndicator extends PanelMenu.Button {
         this._summaryLabel.text = `Total: ${result.total} | Peak day: ${result.maxCount} | Longest streak: ${streaks.longest}`;
         this._setMotivationLine(this._bestLabel, getPersonalBestLine(streaks.current, streaks.longest));
         this._setMotivationLine(this._weekLabel, formatWeekComparison(getWeekComparison(result.days, today)));
+        this._setMotivationLine(this._localLabel, this._formatLocalLine(today));
+    }
+
+    _formatLocalLine(today) {
+        if (this._settings.get_strv('local-repo-folders').length === 0 || this._local.date !== today)
+            return '';
+        if (this._local.error)
+            return `Local commits unavailable: ${this._local.error}`;
+        const repos = `${this._local.repos} ${this._local.repos === 1 ? 'repo' : 'repos'}`;
+        return `Local unpushed today: ${this._local.count} (${repos} scanned)`;
     }
 
     _computeToday(result, today) {
         const goal = this._settings.get_int('daily-goal');
         const restDays = this._settings.get_value('rest-days').deepUnpack();
-        const streaks = computeStreaks(result.days, today, restDays);
-        const todayCount = getTodayCount(result.days, today);
+        const localCount = this._local.date === today ? this._local.count : 0;
+        const days = withLocalToday(result.days, today, localCount);
+        const streaks = computeStreaks(days, today, restDays);
+        const todayCount = getTodayCount(days, today);
         const status = getTodayStatus(todayCount, goal, isRestDay(today, restDays));
         return {goal, streaks, todayCount, status};
     }
@@ -413,6 +483,7 @@ class GithubGridIndicator extends PanelMenu.Button {
             this._summaryLabel.text = '';
             this._setMotivationLine(this._bestLabel, '');
             this._setMotivationLine(this._weekLabel, '');
+            this._setMotivationLine(this._localLabel, '');
         }
     }
 
@@ -467,6 +538,8 @@ class GithubGridIndicator extends PanelMenu.Button {
         this._isRefreshing = false;
         this.stopAutoRefresh();
         this.stopClock();
+        this._localCancellable?.cancel();
+        this._localCancellable = null;
         this._notificationSource?.destroy();
         this._notificationSource = null;
 
@@ -479,6 +552,7 @@ class GithubGridIndicator extends PanelMenu.Button {
         this._summaryLabel = null;
         this._bestLabel = null;
         this._weekLabel = null;
+        this._localLabel = null;
         this._panelLabel = null;
         this._lastLoaded = null;
         this._hintLabel = null;
@@ -504,7 +578,7 @@ export default class GithubGridExtension extends Extension {
         indicator.startAutoRefresh();
         indicator.startClock();
         indicator.restoreCachedState();
-        void indicator.refresh();
+        void indicator.refreshAll();
     }
 
     disable() {

@@ -50,6 +50,11 @@
       <summary>Last reminder date</summary>
       <description>Internal: local date (YYYY-MM-DD) of the last reminder check, so it runs once per day.</description>
     </key>
+    <key name="local-repo-folders" type="as">
+      <default>[]</default>
+      <summary>Local repository folders</summary>
+      <description>Folders that are git repositories, or contain them one level down. Today's unpushed commits there count toward today. Empty turns the feature off.</description>
+    </key>
     <key name="cached-result" type="s">
       <default>''</default>
       <summary>Cached contribution result</summary>

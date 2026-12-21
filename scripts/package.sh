@@ -24,6 +24,7 @@ cp "$EXT_DIR/extension.js" "$STAGE_DIR/extension.js"
 cp "$EXT_DIR/prefs.js" "$STAGE_DIR/prefs.js"
 cp "$EXT_DIR/stylesheet.css" "$STAGE_DIR/stylesheet.css"
 cp "$EXT_DIR/contributionData.js" "$STAGE_DIR/contributionData.js"
+cp "$EXT_DIR/localCommits.js" "$STAGE_DIR/localCommits.js"
 cp "$EXT_DIR/schemas/org.gnome.shell.extensions.github-grid.gschema.xml" \
   "$STAGE_DIR/schemas/org.gnome.shell.extensions.github-grid.gschema.xml"
 glib-compile-schemas --strict "$STAGE_DIR/schemas"

@@ -14,7 +14,8 @@ GNOME Shell extension that shows a GitHub-style contribution grid for a selected
 - Popup shows how close you are to your best streak and this week vs the same days last week
 - Evening "Streak at risk" notification (default 20:00, once a day) when today's goal is not met yet; never on rest days
 - Top bar switches to the new day at midnight without waiting for the next refresh
-- Includes a preferences window for username, refresh interval, daily goal, rest days, and the reminder time
+- Optional: today's unpushed commits in folders you choose count toward today's goal and streak (scanned with `git`, read-only)
+- Includes a preferences window for username, refresh interval, daily goal, rest days, the reminder time, and local repository folders
 
 ## Architecture
 
@@ -26,17 +27,20 @@ flowchart LR
         TRAY[GNOME message tray]
         EXT -->|streak-at-risk notification| TRAY
         DATA[contributionData.js<br/>parsing, streaks, goal, week stats, reminder rules]
+        LOCAL[localCommits.js<br/>find repos, count unpushed commits]
         EXT --> DATA
+        EXT --> LOCAL
     end
     subgraph Prefs[Preferences process]
-        PREFS[prefs.js<br/>username, interval, goal, rest days, reminder]
+        PREFS[prefs.js<br/>username, interval, goal, rest days, reminder, folders]
     end
+    LOCAL -->|git rev-list, argument array, no shell| GIT[(local git repos<br/>chosen folders)]
     PREFS -->|writes| GS[(GSettings<br/>org.gnome.shell.extensions.github-grid)]
     GS -->|changed:: signals| EXT
     EXT -->|cached-result| GS
 ```
 
-`contributionData.js` has no GNOME Shell imports, so its rules are tested in plain `gjs`.
+`contributionData.js` and `localCommits.js` have no GNOME Shell imports, so their rules are tested in plain `gjs`.
 
 ## Requirements
 
@@ -162,8 +166,17 @@ The extension stores these settings:
 - `refresh-interval-minutes` controls background refresh timing
 - `daily-goal` and `rest-days` control the streak and goal shown in the top bar
 - `reminder-enabled`, `reminder-hour`, `reminder-minute` control the evening reminder; `reminder-last-sent` keeps it to once a day
+- `local-repo-folders` lists folders whose unpushed commits from today count toward today; empty turns it off
 - `cached-result` stores the last successful payload for faster startup
 - `github-token` is a legacy key: a token saved by version 2 or earlier is wiped on enable, and nothing reads it
+
+## Local Commits
+
+In preferences, under **Local Commits**, add a repository or a folder that contains repositories one level down (up to 50 repos). For each repo the extension runs `git rev-list` to count commits made today, by that repo's `user.email`, that are not on any remote yet. Those count toward today's goal, streak, and reminder. The contribution grid and history are not changed.
+
+- Pushed commits are not counted locally, so nothing is counted twice. Work pushed to a non-GitHub remote is not counted at all.
+- The scan only reads: `git` runs with an argument array (never a shell), with `core.fsmonitor` turned off, no prompts, and no locks.
+- It runs after every refresh and when you open the popup (at most once a minute).
 
 ## Private Contributions
 
@@ -178,6 +191,7 @@ pnpm lint
 gjs -m tests/contributions-smoke.js
 gjs -m tests/motivation-smoke.js
 gjs -m tests/reminder-smoke.js
+gjs -m tests/local-commits-smoke.js
 glib-compile-schemas github-grid@walidozich/schemas
 ```
 
@@ -189,7 +203,7 @@ Run the GNOME Shell runtime smoke test with:
 tests/shell-runtime-smoke.sh
 ```
 
-It boots a throwaway headless GNOME Shell (isolated `HOME` and D-Bus session, your real session is untouched), enables the extension with a cached grid, and fails unless the extension reaches `ACTIVE` with no JS errors. A test-only probe extension (`tests/ui-probe@github-grid-tests`, never shipped) then feeds the real indicator a synthetic history and checks the top bar label, the evening reminder (none before the reminder time, exactly one after, none once the goal is met), and the midnight rollover. Set `PROBE_SCREENSHOT=/absolute/path.png` to also save a screenshot with the popup open. It tests against whatever `gnome-shell` is installed, so it catches both a missing `shell-version` entry and Shell APIs removed in a new release.
+It boots a throwaway headless GNOME Shell (isolated `HOME` and D-Bus session, your real session is untouched), enables the extension with a cached grid, and fails unless the extension reaches `ACTIVE` with no JS errors. A test-only probe extension (`tests/ui-probe@github-grid-tests`, never shipped) then feeds the real indicator a synthetic history and checks the top bar label, the evening reminder (none before the reminder time, exactly one after, none once the goal is met), the midnight rollover, the legacy token wipe, and a real local commit raising today's count. Finally it opens the preferences window and fails on any JS or markup error. Set `PROBE_SCREENSHOT=/absolute/path.png` to also save a screenshot with the popup open. It tests against whatever `gnome-shell` is installed, so it catches both a missing `shell-version` entry and Shell APIs removed in a new release.
 
 ```mermaid
 flowchart LR

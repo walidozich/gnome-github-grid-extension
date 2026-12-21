@@ -3,7 +3,8 @@
 # enables the extension with a cached grid, and fails unless it is ACTIVE
 # with no JS errors. Catches shell-version gaps and removed Shell APIs.
 # A test-only probe extension then drives the real indicator and checks the
-# top bar label (spec.md R3) and the streak-at-risk reminder (spec.md R4).
+# top bar label (spec.md R3), the streak-at-risk reminder (spec.md R4), the
+# legacy token wipe (R5), and local unpushed commits (R6).
 #
 # Usage: tests/shell-runtime-smoke.sh [extension-dir]
 #   PROBE_SCREENSHOT=/abs/path.png  also save a screenshot with the popup open
@@ -31,6 +32,14 @@ glib-compile-schemas "$EXT_DIR/schemas"
 cp -r "$ROOT_DIR/tests/$PROBE_UUID" "$XDG_DATA_HOME/gnome-shell/extensions/$PROBE_UUID"
 
 CACHE="$(gjs -m "$ROOT_DIR/tests/make-cache.js" "$EXT_DIR" "$FIXTURE")"
+
+# A local repo with one unpushed commit today, for the R6 probe step.
+export PROBE_LOCAL_REPO="$TMP_HOME/code/demo"
+mkdir -p "$PROBE_LOCAL_REPO"
+git -C "$PROBE_LOCAL_REPO" init -q -b main
+git -C "$PROBE_LOCAL_REPO" config user.email probe@example.com
+git -C "$PROBE_LOCAL_REPO" config user.name Probe
+git -C "$PROBE_LOCAL_REPO" commit -q --allow-empty -m "today's work"
 LOG="$TMP_HOME/shell.log"
 export UUID PROBE_UUID EXT_DIR CACHE LOG
 
@@ -54,14 +63,19 @@ STATE="$(dbus-run-session -- bash -c '
     case "$STATE" in *ACTIVE*|*ERROR*|*"OUT OF DATE"*) break ;; esac
   done
   case "$STATE" in *ACTIVE*)
-    for _ in $(seq 1 20); do grep -qE "PROBE (done|error)" "$LOG" && break; sleep 1; done ;;
+    for _ in $(seq 1 20); do grep -qE "PROBE (done|error)" "$LOG" && break; sleep 1; done
+    # Open the preferences window; its process logs to this session'\''s stderr.
+    gnome-extensions prefs "$UUID" >/dev/null 2>&1
+    sleep 4 ;;
   esac
   kill "$PID"; wait "$PID" 2>/dev/null || true
   echo "$STATE"
-' 2>/dev/null | tail -n1 | sed 's/^ *//')"
+' 2>"$TMP_HOME/session.err" | tail -n1 | sed 's/^ *//')"
 
 SHELL_VERSION="$(gnome-shell --version)"
 ERRORS="$(grep -A3 -E "Extension $UUID|JS ERROR" "$LOG" || true)"
+# Preferences: any JS error, or a label whose text fails to parse as markup.
+PREFS_ERRORS="$(grep -E "org\.gnome\.Shell\.Extensions.*(markup|CRITICAL)|JS ERROR" "$TMP_HOME/session.err" || true)"
 
 echo "$SHELL_VERSION: $UUID $STATE"
 FAILED=0
@@ -82,7 +96,14 @@ else
   expect_probe 'reminder 20:01 count=1 title="Streak at risk"'
   expect_probe 'reminder-met count=1 last-sent-today=true'
   expect_probe 'rollover label="🔥 34 · 0/1" pending=true'
+  expect_probe 'local label="🔥 35 · 1/1" pending=false'
+  expect_probe 'local-line="Local unpushed today: 1 (1 repo scanned)"'
   expect_probe 'done'
+  if [[ -n "$PREFS_ERRORS" ]]; then
+    echo "FAIL preferences window logged errors:"; echo "$PREFS_ERRORS"; FAILED=1
+  else
+    echo "ok   preferences window opened with no markup or JS errors"
+  fi
 fi
 if [[ "$FAILED" -ne 0 ]]; then
   echo "Shell runtime smoke test FAILED."

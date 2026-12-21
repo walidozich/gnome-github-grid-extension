@@ -1,9 +1,14 @@
 import Adw from 'gi://Adw';
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Gtk from 'gi://Gtk';
 
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
+
+Gio._promisify(Gtk.FileDialog.prototype, 'select_folder', 'select_folder_finish');
+
+const LOCAL_FOLDERS_KEY = 'local-repo-folders';
 
 export default class GithubGridPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
@@ -90,10 +95,11 @@ export default class GithubGridPreferences extends ExtensionPreferences {
             description: 'To count work in private repositories, turn on "Include private contributions on my profile" in your GitHub profile settings. GitHub then adds private contribution counts (never repository names) to the public calendar this extension reads. No token is needed.',
         });
 
-        const privateRow = new Adw.ActionRow({
-            title: 'GitHub Profile Settings',
-            subtitle: 'github.com/settings/profile, under Contributions & activity',
-        });
+        // Text is set after construction so `use_markup: false` is already in
+        // effect; construct-time property order is not guaranteed.
+        const privateRow = new Adw.ActionRow({use_markup: false});
+        privateRow.set_title('GitHub Profile Settings');
+        privateRow.set_subtitle('github.com/settings/profile, under Contributions & activity');
         privateRow.add_suffix(new Gtk.LinkButton({
             label: 'Open',
             uri: 'https://github.com/settings/profile',
@@ -133,10 +139,89 @@ export default class GithubGridPreferences extends ExtensionPreferences {
             reminderGroup.add(timeRow);
         }
 
+        const localGroup = this._buildLocalCommitsGroup(window, settings);
+
         page.add(generalGroup);
         page.add(goalGroup);
         page.add(reminderGroup);
         page.add(privateGroup);
+        page.add(localGroup);
         window.add(page);
+    }
+
+    _buildLocalCommitsGroup(window, settings) {
+        const group = new Adw.PreferencesGroup({
+            title: 'Local Commits',
+            description: 'Commits made today that are not pushed yet count toward today. Add a repository, or a folder that contains repositories one level down (up to 50).',
+        });
+
+        const addButton = new Gtk.Button({
+            icon_name: 'list-add-symbolic',
+            tooltip_text: 'Add Folder',
+            valign: Gtk.Align.CENTER,
+        });
+        addButton.add_css_class('flat');
+        addButton.connect('clicked', () => {
+            this._chooseFolder(window, settings).catch(error => {
+                console.error(`[github-grid] folder chooser failed: ${error.message}`);
+            });
+        });
+        group.set_header_suffix(addButton);
+
+        let rows = [];
+        const rebuild = () => {
+            for (const row of rows)
+                group.remove(row);
+            rows = [];
+
+            const folders = settings.get_strv(LOCAL_FOLDERS_KEY);
+            if (folders.length === 0) {
+                rows.push(new Adw.ActionRow({title: 'No folders yet', subtitle: 'Local commits are not counted'}));
+            }
+            for (const folder of folders) {
+                // Folder names are user data: never parse them as markup.
+                const row = new Adw.ActionRow({use_markup: false});
+                row.set_title(folder);
+                const removeButton = new Gtk.Button({
+                    icon_name: 'user-trash-symbolic',
+                    tooltip_text: 'Remove',
+                    valign: Gtk.Align.CENTER,
+                });
+                removeButton.add_css_class('flat');
+                removeButton.connect('clicked', () => {
+                    settings.set_strv(LOCAL_FOLDERS_KEY,
+                        settings.get_strv(LOCAL_FOLDERS_KEY).filter(path => path !== folder));
+                });
+                row.add_suffix(removeButton);
+                rows.push(row);
+            }
+            for (const row of rows)
+                group.add(row);
+        };
+
+        const changedId = settings.connect(`changed::${LOCAL_FOLDERS_KEY}`, rebuild);
+        window.connect('close-request', () => {
+            settings.disconnect(changedId);
+            return false;
+        });
+        rebuild();
+        return group;
+    }
+
+    async _chooseFolder(window, settings) {
+        const dialog = new Gtk.FileDialog({title: 'Choose a Folder With Git Repositories'});
+        let file;
+        try {
+            file = await dialog.select_folder(window, null);
+        } catch (error) {
+            if (error.matches?.(Gtk.DialogError, Gtk.DialogError.DISMISSED))
+                return;
+            throw error;
+        }
+
+        const path = file?.get_path();
+        const folders = settings.get_strv(LOCAL_FOLDERS_KEY);
+        if (path && !folders.includes(path))
+            settings.set_strv(LOCAL_FOLDERS_KEY, [...folders, path]);
     }
 }

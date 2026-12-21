@@ -112,6 +112,20 @@ export default class UiProbe extends Extension {
             await screenshot(path.replace(/\.png$/, '-reminder.png'));
         }
 
+        // Local unpushed commits (spec.md R6): one commit today in a temp repo.
+        indicator.showLoadedState('octocat', syntheticResult(34, 0));
+        // The second folder does not exist; its markup-like name is for the preferences check.
+        indicator._settings.set_strv('local-repo-folders', [GLib.getenv('PROBE_LOCAL_REPO'), '/tmp/<b>bold & co</b>']);
+        await indicator.refreshLocalCommits();
+        report('local', indicator);
+        console.log(`PROBE local-line=${JSON.stringify(indicator._localLabel.visible ? indicator._localLabel.text : '')}`);
+        if (path) {
+            indicator.menu.open(false);
+            await wait(500);
+            await screenshot(path.replace(/\.png$/, '-local.png'));
+            indicator.menu.close(false);
+        }
+
         console.log('PROBE done');
     }
 

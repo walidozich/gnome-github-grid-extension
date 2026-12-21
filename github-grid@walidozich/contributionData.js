@@ -287,3 +287,14 @@ export function formatReminder(streak, todayCount, goal) {
         body: `${todayCount}/${goal} contributions so far.`,
     };
 }
+
+// --- Local unpushed commits (spec.md R6) ---
+
+// Returns the days with today's count raised by `localCount` (today added if missing).
+export function withLocalToday(days, today, localCount) {
+    if (localCount <= 0)
+        return days;
+    if (!days.some(day => day.date === today))
+        return [...days, {date: today, count: localCount}];
+    return days.map(day => (day.date === today ? {...day, count: day.count + localCount} : day));
+}
