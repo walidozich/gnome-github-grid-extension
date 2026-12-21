@@ -48,6 +48,8 @@ flowchart LR
 - `glib-compile-schemas`
 - `gnome-extensions`
 - `gjs`
+- `git`, only for the optional Local Commits feature
+- For development only: Node 24 and pnpm 10 (linting); see `SETUP.md`
 - GPL-3.0-or-later license for EGO submission compatibility
 
 ## Install From Source
@@ -117,15 +119,15 @@ Submission preparation completed:
 
 - license switched to GPL-3.0-or-later
 - `metadata.json` includes a homepage URL
-- the pack script explicitly includes the contribution data modules
-- the bundle excludes repository-only files such as screenshots, tests, and the repo root documentation
+- the pack script explicitly includes the extension modules (`contributionData.js`, `localCommits.js`)
+- the bundle excludes repository-only files such as screenshots, tests, the test probe extension, dev tooling, and the repo root documentation
 
 Before uploading to `extensions.gnome.org`, verify:
 
 1. `./scripts/package.sh`
 2. `unzip -l dist/github-grid@walidozich.shell-extension.zip`
-3. confirm the archive contains:
-   `metadata.json`, `extension.js`, `prefs.js`, `stylesheet.css`, `contributionData.js`, and the schema files
+3. confirm the archive contains exactly:
+   `metadata.json`, `extension.js`, `prefs.js`, `stylesheet.css`, `contributionData.js`, `localCommits.js`, and `schemas/org.gnome.shell.extensions.github-grid.gschema.xml` (no `gschemas.compiled`)
 4. upload the zip through the EGO upload form
 
 ## Development Workflow
@@ -143,13 +145,17 @@ If GNOME Shell appears to hold stale module state on Wayland after code changes,
 
 ## Screenshots
 
-### Preferences
-
-![Extension parameters](./parameters.png)
+Taken from the real extension in a headless GNOME Shell 51, with a synthetic year of data for a placeholder account `demo-user`.
 
 ### Popup
 
-![Extension dropdown](./dropdown.png)
+Top bar: current streak and today's progress toward a goal of 3, in amber because the goal is not met yet. Today's count includes one local commit that is not pushed yet.
+
+![Extension popup](./dropdown.png)
+
+### Preferences
+
+![Extension preferences](./parameters.png)
 
 ## How It Works
 
@@ -157,6 +163,8 @@ If GNOME Shell appears to hold stale module state on Wayland after code changes,
 - It parses GitHub's current contribution markup and extracts real counts from the tooltip elements associated with each day cell
 - It renders the data as week columns in a GNOME Shell popup
 - It summarizes the visible range with total contributions, peak day, and longest streak
+- It works out today's count (GitHub plus optional local unpushed commits), the current streak with rest days, and whether today's goal is met; the top bar label shows the result
+- A one-minute clock switches to the new day at midnight and sends the evening reminder once a day when the goal is not met
 
 ## Settings
 
@@ -209,26 +217,29 @@ It boots a throwaway headless GNOME Shell (isolated `HOME` and D-Bus session, yo
 ```mermaid
 flowchart LR
     A[Copy extension to temp HOME] --> B[Seed cached-result from fixture]
-    B --> C[gnome-shell --headless]
+    B --> X[Block network with a dead proxy]
+    X --> C[gnome-shell --headless]
     C --> D{gnome-extensions info}
-    D -->|ACTIVE, no JS errors| P[UI probe checks panel label]
-    P -->|matches spec| E[pass]
+    D -->|ACTIVE, no JS errors| P[UI probe: label, reminder, rollover,<br/>username prompt, offline, local commits]
+    P -->|matches spec| Q[Open preferences window]
+    Q -->|no JS or markup errors| E[pass]
+    Q -->|errors| F
     P -->|mismatch| F
     D -->|OUT OF DATE / ERROR / timeout| F[fail + print stack]
 ```
 
-What has been verified:
+What the automated tests cover:
 
-- shared parsing and summary logic through `gjs` smoke tests
-- GNOME Shell extension discovery and activation
-- valid username handling
-- invalid username handling
-- refresh path behavior
-- rolling 365-day grid rendering
-- chronological day ordering
-- real count extraction from GitHub tooltip markup
+| Suite | Covers |
+|---|---|
+| `tests/repo-modes-smoke.sh` | every shell script is committed executable |
+| `tests/contributions-smoke.js` | parsing GitHub's markup, summaries, week columns, cache |
+| `tests/motivation-smoke.js` | current/longest streak, rest days, today status, goal, personal best, week vs week, local commits added to today |
+| `tests/reminder-smoke.js` | when the evening reminder is due, its text |
+| `tests/local-commits-smoke.js` | the git scan against real temporary repos, including hostile repo config and shell characters in folder names |
+| `tests/shell-runtime-smoke.sh` | the real extension in headless GNOME Shell: loads `ACTIVE`, top bar label, reminder, midnight rollover, username prompt, offline error, token wipe, local commits, preferences window |
 
-Manual runtime checks are documented in:
+Manual runtime checks (real session, real network) are documented in:
 
 ```text
 tests/manual-runtime-checklist.md
@@ -237,14 +248,17 @@ tests/manual-runtime-checklist.md
 ## Project Layout
 
 ```text
-github-grid@walidozich/
-├── contributionData.js
-├── extension.js
+github-grid@walidozich/          # shipped to extensions.gnome.org
+├── contributionData.js          # parsing, streaks, goal, reminder rules (no Shell imports)
+├── extension.js                 # top bar indicator, popup, timers, notifications
+├── localCommits.js              # local unpushed commit scan (git, no Shell imports)
 ├── metadata.json
-├── prefs.js
+├── prefs.js                     # preferences window
 ├── schemas/
 │   └── org.gnome.shell.extensions.github-grid.gschema.xml
 └── stylesheet.css
+scripts/package.sh               # builds the EGO zip
+tests/                           # gjs suites, headless runtime test, test-only probe extension
 ```
 
 ## Notes

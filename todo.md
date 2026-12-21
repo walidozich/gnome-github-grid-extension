@@ -1,5 +1,7 @@
 # TODO
 
+Original version 1 checklist, kept as history. Features added since (streak and goal, evening reminder, local commits, username prompt) are described in `README.md`; remaining real-session checks are in `tests/manual-runtime-checklist.md`.
+
 ## Project Setup
 
 - [x] Decide the target GNOME Shell version.
@@ -51,7 +53,7 @@
 
 - [x] Add a username setting.
 - [x] Add a refresh interval setting.
-- [x] Add an optional token setting.
+- [x] Add an optional token setting. (Removed in version 3: no token is stored; see README "Private Contributions".)
 - [x] Create a preferences UI.
 - [x] Load settings inside the extension.
 
@@ -70,8 +72,8 @@
 - [x] Verify local shell-version compatibility metadata.
 - [x] Test the extension with a valid username.
 - [x] Test the extension with an invalid username.
-- [ ] Test offline behavior.
-- [ ] Test API failure behavior.
+- [x] Test offline behavior. (Automated: `tests/shell-runtime-smoke.sh` blocks the network and checks the error state.)
+- [ ] Test API failure behavior. (Connection failures are automated; an HTTP error status from GitHub is still a manual check.)
 - [x] Test the refresh path.
 - [ ] Test UI layout on different panel sizes.
 
@@ -79,6 +81,6 @@
 
 - [x] Add installation instructions.
 - [x] Add local development instructions.
-- [ ] Add screenshots later.
+- [x] Add screenshots later. (`dropdown.png`, `parameters.png`, regenerated from GNOME Shell 51.)
 - [x] Verify the final extension directory structure.
 - [x] Prepare the first usable release.
