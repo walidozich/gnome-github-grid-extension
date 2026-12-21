@@ -9,7 +9,30 @@ GNOME Shell extension that shows a GitHub-style contribution grid for a selected
 - Uses a configurable GitHub username
 - Supports manual refresh and timed background refresh
 - Displays summary data including total contributions, peak day, and longest streak
-- Includes a preferences window for username and refresh interval
+- Shows your current streak and daily goal in the top bar (`🔥 12 · 1/3`), in amber while today is still under the goal
+- Rest days you choose never break a streak; today at 0 only breaks it after midnight
+- Popup shows how close you are to your best streak and this week vs the same days last week
+- Includes a preferences window for username, refresh interval, daily goal, and rest days
+
+## Architecture
+
+```mermaid
+flowchart LR
+    GH[(github.com<br/>/users/NAME/contributions)] -->|HTTPS GET, libsoup 3| EXT
+    subgraph Shell[GNOME Shell process]
+        EXT[extension.js<br/>panel label, popup, refresh timer]
+        DATA[contributionData.js<br/>parsing, streaks, goal, week stats]
+        EXT --> DATA
+    end
+    subgraph Prefs[Preferences process]
+        PREFS[prefs.js<br/>username, interval, goal, rest days]
+    end
+    PREFS -->|writes| GS[(GSettings<br/>org.gnome.shell.extensions.github-grid)]
+    GS -->|changed:: signals| EXT
+    EXT -->|cached-result| GS
+```
+
+`contributionData.js` has no GNOME Shell imports, so its rules are tested in plain `gjs`.
 
 ## Requirements
 
@@ -148,9 +171,13 @@ Current behavior:
 Run the local smoke tests with:
 
 ```bash
+pnpm lint
 gjs -m tests/contributions-smoke.js
+gjs -m tests/motivation-smoke.js
 glib-compile-schemas github-grid@walidozich/schemas
 ```
+
+Or run everything with `pnpm test`.
 
 Run the GNOME Shell runtime smoke test with:
 
@@ -158,14 +185,16 @@ Run the GNOME Shell runtime smoke test with:
 tests/shell-runtime-smoke.sh
 ```
 
-It boots a throwaway headless GNOME Shell (isolated `HOME` and D-Bus session, your real session is untouched), enables the extension with a cached grid, and fails unless the extension reaches `ACTIVE` with no JS errors. It tests against whatever `gnome-shell` is installed, so it catches both a missing `shell-version` entry and Shell APIs removed in a new release.
+It boots a throwaway headless GNOME Shell (isolated `HOME` and D-Bus session, your real session is untouched), enables the extension with a cached grid, and fails unless the extension reaches `ACTIVE` with no JS errors. A test-only probe extension (`tests/ui-probe@github-grid-tests`, never shipped) then feeds the real indicator a synthetic history and checks the top bar label. Set `PROBE_SCREENSHOT=/absolute/path.png` to also save a screenshot with the popup open. It tests against whatever `gnome-shell` is installed, so it catches both a missing `shell-version` entry and Shell APIs removed in a new release.
 
 ```mermaid
 flowchart LR
     A[Copy extension to temp HOME] --> B[Seed cached-result from fixture]
     B --> C[gnome-shell --headless]
     C --> D{gnome-extensions info}
-    D -->|ACTIVE, no JS errors| E[pass]
+    D -->|ACTIVE, no JS errors| P[UI probe checks panel label]
+    P -->|matches spec| E[pass]
+    P -->|mismatch| F
     D -->|OUT OF DATE / ERROR / timeout| F[fail + print stack]
 ```
 

@@ -2,6 +2,14 @@
     font-weight: 700;
 }
 
+.github-grid-panel-pending {
+    color: #f5a623;
+}
+
+.github-grid-motivation {
+    opacity: 0.85;
+}
+
 .github-grid-popup {
     min-width: 320px;
     padding: 12px;

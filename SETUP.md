@@ -34,10 +34,15 @@ gnome-extensions info github-grid@walidozich    # expect "State: ACTIVE"
 ```bash
 pnpm lint                             # ESLint
 gjs -m tests/contributions-smoke.js   # parsing and summary logic
+gjs -m tests/motivation-smoke.js      # streak, goal, rest-day, week rules
 tests/shell-runtime-smoke.sh          # loads the extension in a headless GNOME Shell
 ```
 
-The runtime test needs no logout and does not touch your session or settings.
+Or all of them: `pnpm test`.
+
+The runtime test needs no logout and does not touch your session or settings. Add `PROBE_SCREENSHOT=/absolute/path.png` to save a screenshot of the popup.
+
+After installing a new version that adds settings, re-run `glib-compile-schemas` on the installed `schemas` folder (step above), or the extension fails to read the new keys.
 
 ## Package for extensions.gnome.org
 

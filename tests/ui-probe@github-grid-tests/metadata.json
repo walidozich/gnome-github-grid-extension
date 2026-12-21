@@ -1,0 +1,6 @@
+{
+  "uuid": "ui-probe@github-grid-tests",
+  "name": "GitHub Grid UI probe (tests only)",
+  "description": "Drives the GitHub Grid indicator inside the headless test shell. Never shipped.",
+  "shell-version": ["46", "47", "48", "49", "50", "51"]
+}

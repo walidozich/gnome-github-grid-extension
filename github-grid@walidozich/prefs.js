@@ -1,4 +1,5 @@
 import Adw from 'gi://Adw';
+import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
 
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
@@ -42,6 +43,47 @@ export default class GithubGridPreferences extends ExtensionPreferences {
         });
         generalGroup.add(refreshRow);
 
+        const goalGroup = new Adw.PreferencesGroup({
+            title: 'Streak and Goal',
+            description: 'Rest days never break your streak.',
+        });
+
+        const goalRow = new Adw.SpinRow({
+            title: 'Daily Goal',
+            subtitle: 'Contributions per day',
+            adjustment: new Gtk.Adjustment({
+                lower: 1,
+                upper: 50,
+                step_increment: 1,
+                page_increment: 5,
+                value: settings.get_int('daily-goal'),
+            }),
+        });
+        goalRow.connect('changed', row => {
+            settings.set_int('daily-goal', row.get_value());
+        });
+        goalGroup.add(goalRow);
+
+        // Monday first; values match the schema (0 = Sunday ... 6 = Saturday).
+        const weekdays = [
+            [1, 'Monday'], [2, 'Tuesday'], [3, 'Wednesday'], [4, 'Thursday'],
+            [5, 'Friday'], [6, 'Saturday'], [0, 'Sunday'],
+        ];
+        for (const [weekday, name] of weekdays) {
+            const restRow = new Adw.SwitchRow({
+                title: `Rest on ${name}`,
+                active: settings.get_value('rest-days').deepUnpack().includes(weekday),
+            });
+            restRow.connect('notify::active', row => {
+                const current = settings.get_value('rest-days').deepUnpack()
+                    .filter(day => day !== weekday);
+                if (row.active)
+                    current.push(weekday);
+                settings.set_value('rest-days', new GLib.Variant('ai', current.sort()));
+            });
+            goalGroup.add(restRow);
+        }
+
         const tokenGroup = new Adw.PreferencesGroup({
             title: 'Future Authentication',
             description: 'The token is stored for future authenticated GitHub API work. The current MVP still uses the public contributions endpoint.',
@@ -57,6 +99,7 @@ export default class GithubGridPreferences extends ExtensionPreferences {
         tokenGroup.add(tokenRow);
 
         page.add(generalGroup);
+        page.add(goalGroup);
         page.add(tokenGroup);
         window.add(page);
     }

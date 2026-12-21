@@ -2,13 +2,17 @@
 # Boots a throwaway headless GNOME Shell (isolated HOME and D-Bus session),
 # enables the extension with a cached grid, and fails unless it is ACTIVE
 # with no JS errors. Catches shell-version gaps and removed Shell APIs.
+# A test-only probe extension then drives the real indicator and checks the
+# top bar label against spec.md R3.
 #
 # Usage: tests/shell-runtime-smoke.sh [extension-dir]
+#   PROBE_SCREENSHOT=/abs/path.png  also save a screenshot with the popup open
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SRC_DIR="$(cd "${1:-$ROOT_DIR/github-grid@walidozich}" && pwd)"
 UUID=github-grid@walidozich
+PROBE_UUID=ui-probe@github-grid-tests
 FIXTURE="$ROOT_DIR/tests/fixtures/contributions.svg"
 
 TMP_HOME="$(mktemp -d)"
@@ -24,15 +28,20 @@ chmod 700 "$XDG_RUNTIME_DIR"
 EXT_DIR="$XDG_DATA_HOME/gnome-shell/extensions/$UUID"
 cp -r "$SRC_DIR" "$EXT_DIR"
 glib-compile-schemas "$EXT_DIR/schemas"
+cp -r "$ROOT_DIR/tests/$PROBE_UUID" "$XDG_DATA_HOME/gnome-shell/extensions/$PROBE_UUID"
 
 CACHE="$(gjs -m "$ROOT_DIR/tests/make-cache.js" "$EXT_DIR" "$FIXTURE")"
 LOG="$TMP_HOME/shell.log"
-export UUID EXT_DIR CACHE LOG
+export UUID PROBE_UUID EXT_DIR CACHE LOG
 
 STATE="$(dbus-run-session -- bash -c '
-  gsettings set org.gnome.shell enabled-extensions "[\"$UUID\"]"
+  gsettings set org.gnome.shell welcome-dialog-last-shown-version "999"
+  gsettings set org.gnome.shell enabled-extensions "[\"$UUID\", \"$PROBE_UUID\"]"
   gsettings --schemadir "$EXT_DIR/schemas" \
     set org.gnome.shell.extensions.github-grid cached-result "$CACHE"
+  # Empty username: no network request can overwrite what the probe injects.
+  gsettings --schemadir "$EXT_DIR/schemas" \
+    set org.gnome.shell.extensions.github-grid username ""
   gnome-shell --headless --virtual-monitor 1280x800 >"$LOG" 2>&1 &
   PID=$!
   STATE="State: TIMEOUT"
@@ -41,6 +50,9 @@ STATE="$(dbus-run-session -- bash -c '
     STATE="$(gnome-extensions info "$UUID" 2>/dev/null | grep "State:" || true)"
     case "$STATE" in *ACTIVE*|*ERROR*|*"OUT OF DATE"*) break ;; esac
   done
+  case "$STATE" in *ACTIVE*)
+    for _ in $(seq 1 20); do grep -qE "PROBE (done|error)" "$LOG" && break; sleep 1; done ;;
+  esac
   kill "$PID"; wait "$PID" 2>/dev/null || true
   echo "$STATE"
 ' 2>/dev/null | tail -n1 | sed 's/^ *//')"
@@ -49,8 +61,21 @@ SHELL_VERSION="$(gnome-shell --version)"
 ERRORS="$(grep -A3 -E "Extension $UUID|JS ERROR" "$LOG" || true)"
 
 echo "$SHELL_VERSION: $UUID $STATE"
+FAILED=0
 if [[ "$STATE" != "State: ACTIVE" || -n "$ERRORS" ]]; then
   [[ -n "$ERRORS" ]] && echo "$ERRORS"
+  FAILED=1
+else
+  # Probe history: 34 days with contributions before today (spec.md R3 rules).
+  expect_probe() {
+    if grep -qF "PROBE $1" "$LOG"; then echo "ok   $1"; else echo "FAIL expected: PROBE $1"; FAILED=1; fi
+  }
+  grep -E "PROBE" "$LOG" | sed 's/.*PROBE/  probe:/'
+  expect_probe 'met label="🔥 35 · 2/1" pending=false best="Personal best: 35 days"'
+  expect_probe 'pending label="🔥 34 · 0/1" pending=true best="Personal best: 34 days"'
+  expect_probe 'done'
+fi
+if [[ "$FAILED" -ne 0 ]]; then
   echo "Shell runtime smoke test FAILED."
   exit 1
 fi

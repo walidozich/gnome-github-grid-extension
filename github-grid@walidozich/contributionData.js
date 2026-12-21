@@ -167,3 +167,104 @@ export function parseCachedResult(rawValue) {
         return null;
     }
 }
+
+// --- Streak and goal rules (spec.md R3). Dates are 'YYYY-MM-DD' strings. ---
+
+function addDays(date, offset) {
+    const [y, m, d] = date.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d + offset)).toISOString().slice(0, 10);
+}
+
+// 0 = Sunday ... 6 = Saturday, matching the `rest-days` setting.
+function weekdayOf(date) {
+    const [y, m, d] = date.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+}
+
+function countsByDate(days) {
+    return new Map(days.map(day => [day.date, day.count]));
+}
+
+export function computeStreaks(days, today, restDays) {
+    if (days.length === 0)
+        return {current: 0, longest: 0};
+
+    const counts = countsByDate(days);
+    const isRest = date => restDays.includes(weekdayOf(date));
+    const firstDate = [...counts.keys()].sort()[0];
+
+    let current = 0;
+    for (let date = today; date >= firstDate; date = addDays(date, -1)) {
+        const count = counts.get(date) ?? 0;
+        if (count > 0)
+            current += 1;
+        else if (date !== today && !isRest(date))
+            break;
+    }
+
+    let longest = 0;
+    let run = 0;
+    for (let date = firstDate; date <= today; date = addDays(date, 1)) {
+        const count = counts.get(date) ?? 0;
+        if (count > 0) {
+            run += 1;
+            longest = Math.max(longest, run);
+        } else if (date !== today && !isRest(date)) {
+            run = 0;
+        }
+    }
+
+    return {current, longest};
+}
+
+export function getTodayCount(days, today) {
+    return countsByDate(days).get(today) ?? 0;
+}
+
+export function isRestDay(date, restDays) {
+    return restDays.includes(weekdayOf(date));
+}
+
+export function getTodayStatus(todayCount, goal, isRest) {
+    if (todayCount >= goal)
+        return 'met';
+    return isRest ? 'rest' : 'pending';
+}
+
+export function formatPanelLabel(streak, todayCount, goal) {
+    return `🔥 ${streak} · ${todayCount}/${goal}`;
+}
+
+export function getPersonalBestLine(current, longest) {
+    if (current <= 0)
+        return '';
+    if (current >= longest)
+        return `Personal best: ${current} days`;
+
+    const gap = longest - current;
+    if (gap > 3)
+        return '';
+    return `${gap} ${gap === 1 ? 'day' : 'days'} from your best (${longest})`;
+}
+
+// This week runs Monday to today; compared with the same weekdays a week earlier.
+export function getWeekComparison(days, today) {
+    const counts = countsByDate(days);
+    const daysSinceMonday = (weekdayOf(today) + 6) % 7;
+    let thisWeek = 0;
+    let lastWeek = 0;
+
+    for (let offset = 0; offset <= daysSinceMonday; offset++) {
+        const date = addDays(today, -offset);
+        thisWeek += counts.get(date) ?? 0;
+        lastWeek += counts.get(addDays(date, -7)) ?? 0;
+    }
+
+    return {thisWeek, lastWeek};
+}
+
+export function formatWeekComparison({thisWeek, lastWeek}) {
+    const diff = thisWeek - lastWeek;
+    const sign = diff < 0 ? '-' : '+';
+    return `This week: ${thisWeek} | same days last week: ${lastWeek} (${sign}${Math.abs(diff)})`;
+}

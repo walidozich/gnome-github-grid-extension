@@ -17,6 +17,17 @@
       <summary>GitHub token</summary>
       <description>Optional token reserved for future authenticated requests.</description>
     </key>
+    <key name="daily-goal" type="i">
+      <range min="1" max="50"/>
+      <default>1</default>
+      <summary>Daily contribution goal</summary>
+      <description>Contributions per day that count as meeting the goal.</description>
+    </key>
+    <key name="rest-days" type="ai">
+      <default>[]</default>
+      <summary>Rest days</summary>
+      <description>Weekdays (0 = Sunday to 6 = Saturday) that never break a streak.</description>
+    </key>
     <key name="cached-result" type="s">
       <default>''</default>
       <summary>Cached contribution result</summary>

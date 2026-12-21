@@ -9,8 +9,16 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {
     buildContributionsUrl,
     buildWeekColumns,
+    computeStreaks,
     formatContributionLabel,
+    formatPanelLabel,
+    formatWeekComparison,
     getContributionRange,
+    getPersonalBestLine,
+    getTodayCount,
+    getTodayStatus,
+    getWeekComparison,
+    isRestDay,
     isValidUsername,
     normalizeUsername,
     parseCachedResult,
@@ -66,14 +74,15 @@ class GithubGridIndicator extends PanelMenu.Button {
         this._refreshSourceId = null;
         this._isRefreshing = false;
         this._requestSerial = 0;
+        this._lastLoaded = null;
 
-        const panelLabel = new St.Label({
+        this._panelLabel = new St.Label({
             text: 'GH',
             y_align: Clutter.ActorAlign.CENTER,
             style_class: 'github-grid-panel-label',
         });
 
-        this.add_child(panelLabel);
+        this.add_child(this._panelLabel);
 
         const popupItem = new PopupMenu.PopupBaseMenuItem({
             reactive: false,
@@ -109,6 +118,20 @@ class GithubGridIndicator extends PanelMenu.Button {
             x_align: Clutter.ActorAlign.START,
         });
 
+        this._bestLabel = new St.Label({
+            text: '',
+            style_class: 'github-grid-motivation',
+            x_align: Clutter.ActorAlign.START,
+            visible: false,
+        });
+
+        this._weekLabel = new St.Label({
+            text: '',
+            style_class: 'github-grid-motivation',
+            x_align: Clutter.ActorAlign.START,
+            visible: false,
+        });
+
         this._gridFrame = new St.BoxLayout({
             style_class: 'github-grid-frame',
             x_expand: true,
@@ -125,6 +148,8 @@ class GithubGridIndicator extends PanelMenu.Button {
         this._content.add_child(this._stateLabel);
         this._content.add_child(this._hintLabel);
         this._content.add_child(this._summaryLabel);
+        this._content.add_child(this._bestLabel);
+        this._content.add_child(this._weekLabel);
         this._content.add_child(this._gridFrame);
         popupItem.add_child(this._content);
         this.menu.addMenuItem(popupItem);
@@ -140,6 +165,8 @@ class GithubGridIndicator extends PanelMenu.Button {
         this._settings.connectObject(
             'changed::username', () => void this.refresh(),
             'changed::refresh-interval-minutes', () => this.startAutoRefresh(),
+            'changed::daily-goal', () => this._rerenderLastLoaded(),
+            'changed::rest-days', () => this._rerenderLastLoaded(),
             this
         );
 
@@ -242,12 +269,39 @@ class GithubGridIndicator extends PanelMenu.Button {
     }
 
     showLoadedState(username, result) {
+        this._lastLoaded = {username, result};
         this._renderGrid(result);
         this._setState(
             `Loaded ${result.days.length} daily cells for @${username}.`,
             `Public contributions from ${result.range.from} to ${result.range.to}.`
         );
-        this._summaryLabel.text = `Total: ${result.total} | Peak day: ${result.maxCount} | Longest streak: ${result.longestStreak}`;
+
+        const today = GLib.DateTime.new_now_local().format('%Y-%m-%d');
+        const goal = this._settings.get_int('daily-goal');
+        const restDays = this._settings.get_value('rest-days').deepUnpack();
+        const streaks = computeStreaks(result.days, today, restDays);
+        const todayCount = getTodayCount(result.days, today);
+        const status = getTodayStatus(todayCount, goal, isRestDay(today, restDays));
+
+        this._panelLabel.text = formatPanelLabel(streaks.current, todayCount, goal);
+        if (status === 'pending')
+            this._panelLabel.add_style_class_name('github-grid-panel-pending');
+        else
+            this._panelLabel.remove_style_class_name('github-grid-panel-pending');
+
+        this._summaryLabel.text = `Total: ${result.total} | Peak day: ${result.maxCount} | Longest streak: ${streaks.longest}`;
+        this._setMotivationLine(this._bestLabel, getPersonalBestLine(streaks.current, streaks.longest));
+        this._setMotivationLine(this._weekLabel, formatWeekComparison(getWeekComparison(result.days, today)));
+    }
+
+    _setMotivationLine(label, text) {
+        label.text = text;
+        label.visible = text !== '';
+    }
+
+    _rerenderLastLoaded() {
+        if (this._lastLoaded)
+            this.showLoadedState(this._lastLoaded.username, this._lastLoaded.result);
     }
 
     restoreCachedState() {
@@ -273,8 +327,11 @@ class GithubGridIndicator extends PanelMenu.Button {
         this._stateLabel.remove_style_class_name('github-grid-state-error');
         this._stateLabel.text = stateText;
         this._hintLabel.text = hintText;
-        if (!this._grid.visible)
+        if (!this._grid.visible) {
             this._summaryLabel.text = '';
+            this._setMotivationLine(this._bestLabel, '');
+            this._setMotivationLine(this._weekLabel, '');
+        }
     }
 
     _getUsername() {
@@ -339,6 +396,10 @@ class GithubGridIndicator extends PanelMenu.Button {
         this._grid = null;
         this._gridFrame = null;
         this._summaryLabel = null;
+        this._bestLabel = null;
+        this._weekLabel = null;
+        this._panelLabel = null;
+        this._lastLoaded = null;
         this._hintLabel = null;
         this._stateLabel = null;
         this._title = null;
