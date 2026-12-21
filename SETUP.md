@@ -1,0 +1,51 @@
+# Setup
+
+How to run, test, and package the GitHub Grid extension locally.
+
+## Prerequisites
+
+- GNOME Shell 46 to 51 (Fedora 45 ships 51). Check with `gnome-shell --version`.
+- `gjs`, `glib-compile-schemas`, `gnome-extensions` (all ship with GNOME on Fedora).
+- `zip` (only for packaging).
+- Node 24 and pnpm 10 (only for linting): `pnpm install`, then `pnpm lint`.
+
+No environment variables, database, or external accounts are needed. The extension reads public GitHub data; the optional GitHub token is entered in the preferences window, never in a file.
+
+## Install the dev copy
+
+```bash
+mkdir -p ~/.local/share/gnome-shell/extensions/github-grid@walidozich
+cp -r github-grid@walidozich/. ~/.local/share/gnome-shell/extensions/github-grid@walidozich/
+glib-compile-schemas ~/.local/share/gnome-shell/extensions/github-grid@walidozich/schemas
+```
+
+This overwrites any copy installed from extensions.gnome.org.
+
+On Wayland, GNOME Shell only picks up new or changed extension code after you **log out and log back in**.
+
+```bash
+gnome-extensions enable github-grid@walidozich
+gnome-extensions prefs github-grid@walidozich   # set your GitHub username
+gnome-extensions info github-grid@walidozich    # expect "State: ACTIVE"
+```
+
+## Run the tests
+
+```bash
+pnpm lint                             # ESLint
+gjs -m tests/contributions-smoke.js   # parsing and summary logic
+tests/shell-runtime-smoke.sh          # loads the extension in a headless GNOME Shell
+```
+
+The runtime test needs no logout and does not touch your session or settings.
+
+## Package for extensions.gnome.org
+
+```bash
+scripts/package.sh            # writes dist/github-grid@walidozich.shell-extension.zip
+```
+
+## Troubleshooting
+
+- `State: OUT OF DATE`: your GNOME major version is missing from `shell-version` in `metadata.json`.
+- `State: ERROR`: read the error with `journalctl --user -b | grep github-grid`.

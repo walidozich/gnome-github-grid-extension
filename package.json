@@ -1,0 +1,16 @@
+{
+  "name": "gnome-github-grid-extension",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "type": "module",
+  "description": "Dev tooling only. Not shipped in the extension bundle.",
+  "scripts": {
+    "lint": "eslint .",
+    "test": "gjs -m tests/contributions-smoke.js && tests/shell-runtime-smoke.sh"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0"
+  }
+}

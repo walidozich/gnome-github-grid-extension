@@ -13,7 +13,7 @@ GNOME Shell extension that shows a GitHub-style contribution grid for a selected
 
 ## Requirements
 
-- GNOME Shell `46` or `49`
+- GNOME Shell `46` through `51` (Fedora 45 ships `51`)
 - `glib-compile-schemas`
 - `gnome-extensions`
 - `gjs`
@@ -150,6 +150,23 @@ Run the local smoke tests with:
 ```bash
 gjs -m tests/contributions-smoke.js
 glib-compile-schemas github-grid@walidozich/schemas
+```
+
+Run the GNOME Shell runtime smoke test with:
+
+```bash
+tests/shell-runtime-smoke.sh
+```
+
+It boots a throwaway headless GNOME Shell (isolated `HOME` and D-Bus session, your real session is untouched), enables the extension with a cached grid, and fails unless the extension reaches `ACTIVE` with no JS errors. It tests against whatever `gnome-shell` is installed, so it catches both a missing `shell-version` entry and Shell APIs removed in a new release.
+
+```mermaid
+flowchart LR
+    A[Copy extension to temp HOME] --> B[Seed cached-result from fixture]
+    B --> C[gnome-shell --headless]
+    C --> D{gnome-extensions info}
+    D -->|ACTIVE, no JS errors| E[pass]
+    D -->|OUT OF DATE / ERROR / timeout| F[fail + print stack]
 ```
 
 What has been verified:

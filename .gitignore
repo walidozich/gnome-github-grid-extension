@@ -1,3 +1,11 @@
 github-grid@walidozich/schemas/gschemas.compiled
 dist/
 *.shell-extension.zip
+
+plan.md
+spec.md
+.claude/
+CLAUDE.md
+credentials.md
+.env
+node_modules/

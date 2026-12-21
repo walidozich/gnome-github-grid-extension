@@ -25,6 +25,11 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 const DECODER = new TextDecoder();
 
+// St.BoxLayout gained `orientation` in GNOME 48 and dropped `vertical` in 51.
+const VERTICAL_BOX = GObject.Object.find_property.call(St.BoxLayout, 'orientation')
+    ? {orientation: Clutter.Orientation.VERTICAL}
+    : {vertical: true};
+
 async function fetchContributions(session, username) {
     Gio._promisify(Soup.Session.prototype, 'send_and_read_async', 'send_and_read_finish');
 
@@ -76,7 +81,7 @@ class GithubGridIndicator extends PanelMenu.Button {
         });
 
         this._content = new St.BoxLayout({
-            vertical: true,
+            ...VERTICAL_BOX,
             style_class: 'github-grid-popup',
         });
 
@@ -188,11 +193,10 @@ class GithubGridIndicator extends PanelMenu.Button {
                 error.message
             );
         } finally {
-            if (requestSerial !== this._requestSerial)
-                return;
-
-            this._refreshItem.setSensitive(true);
-            this._isRefreshing = false;
+            if (requestSerial === this._requestSerial) {
+                this._refreshItem.setSensitive(true);
+                this._isRefreshing = false;
+            }
         }
     }
 
@@ -296,7 +300,7 @@ class GithubGridIndicator extends PanelMenu.Button {
         const weeks = buildWeekColumns(result.days, result.maxCount);
         for (const weekDays of weeks) {
             const weekColumn = new St.BoxLayout({
-                vertical: true,
+                ...VERTICAL_BOX,
                 style_class: 'github-grid-week',
             });
 
