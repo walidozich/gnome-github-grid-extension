@@ -6,7 +6,7 @@
   "description": "Dev tooling only. Not shipped in the extension bundle.",
   "scripts": {
     "lint": "eslint .",
-    "test": "bash tests/repo-modes-smoke.sh && gjs -m tests/contributions-smoke.js && gjs -m tests/motivation-smoke.js && gjs -m tests/reminder-smoke.js && gjs -m tests/local-commits-smoke.js && tests/shell-runtime-smoke.sh"
+    "test": "bash tests/repo-modes-smoke.sh && gjs -m tests/schema-smoke.js && gjs -m tests/contributions-smoke.js && gjs -m tests/motivation-smoke.js && gjs -m tests/reminder-smoke.js && gjs -m tests/local-commits-smoke.js && tests/shell-runtime-smoke.sh"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

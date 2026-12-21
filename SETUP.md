@@ -35,6 +35,7 @@ gnome-extensions info github-grid@walidozich    # expect "State: ACTIVE"
 ```bash
 pnpm lint                             # ESLint
 bash tests/repo-modes-smoke.sh        # every shell script is committed executable
+gjs -m tests/schema-smoke.js          # settings schema ranges and defaults
 gjs -m tests/contributions-smoke.js   # parsing and summary logic
 gjs -m tests/motivation-smoke.js      # streak, goal, rest-day, week rules
 gjs -m tests/reminder-smoke.js        # evening reminder rules

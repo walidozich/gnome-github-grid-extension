@@ -8,6 +8,7 @@
       <description>The GitHub account used to load contribution data. Empty until the user sets it; the popup then asks for it.</description>
     </key>
     <key name="refresh-interval-minutes" type="i">
+      <range min="5" max="1440"/>
       <default>60</default>
       <summary>Refresh interval in minutes</summary>
       <description>How often the extension should refresh GitHub data.</description>
