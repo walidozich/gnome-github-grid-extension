@@ -316,11 +316,16 @@ class GithubGridIndicator extends PanelMenu.Button {
     startClock() {
         this.stopClock();
         this._clockSourceId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 60, () => {
-            this.onClockTick(GLib.DateTime.new_now_local())
-                .catch(error => console.error(`[github-grid] clock tick failed: ${error.message}`));
+            this._onClockTimer();
             return GLib.SOURCE_CONTINUE;
         });
         GLib.Source.set_name_by_id(this._clockSourceId, '[github-grid] clock');
+    }
+
+    // Error boundary for the clock: log the Error itself so the stack is kept.
+    _onClockTimer() {
+        this.onClockTick(GLib.DateTime.new_now_local())
+            .catch(error => console.error('[github-grid] clock tick failed:', error));
     }
 
     stopClock() {

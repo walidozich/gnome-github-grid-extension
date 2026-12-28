@@ -112,6 +112,13 @@ else
   expect_probe 'local-line="Local unpushed today: 1 (1 repo scanned)"'
   expect_probe 'cleared label="GH" state="Set your GitHub username to start." loaded=false'
   expect_probe 'done'
+  # The clock error boundary must log the error with a stack frame, not just the message.
+  if grep -A3 -F 'clock tick failed' "$LOG" | grep -qE 'probe clock failure' \
+     && grep -A3 -F 'clock tick failed' "$LOG" | grep -qE '^[^ ]*@.*ui-probe@github-grid-tests/extension\.js:[0-9]+'; then
+    echo "ok   clock error logged with stack trace"
+  else
+    echo "FAIL clock error not logged with a stack trace:"; grep -A3 -F 'clock tick failed' "$LOG" || echo "  (no log line)"; FAILED=1
+  fi
   if [[ -n "$PREFS_ERRORS" ]]; then
     echo "FAIL preferences window logged errors:"; echo "$PREFS_ERRORS"; FAILED=1
   else

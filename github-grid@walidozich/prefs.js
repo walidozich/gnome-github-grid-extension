@@ -163,7 +163,7 @@ export default class GithubGridPreferences extends ExtensionPreferences {
         addButton.add_css_class('flat');
         addButton.connect('clicked', () => {
             this._chooseFolder(window, settings).catch(error => {
-                console.error(`[github-grid] folder chooser failed: ${error.message}`);
+                console.error('[github-grid] folder chooser failed:', error);
             });
         });
         group.set_header_suffix(addButton);

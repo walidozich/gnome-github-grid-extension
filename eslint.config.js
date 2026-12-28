@@ -27,6 +27,16 @@ export default [
         },
     },
     {
+        // Error boundaries log the Error object so the stack trace is kept.
+        files: ['github-grid@walidozich/**/*.js'],
+        rules: {
+            'no-restricted-syntax': ['error', {
+                selector: "CallExpression[callee.object.name='console'][callee.property.name=/^(error|warn)$/] MemberExpression[property.name='message']",
+                message: 'Log the error itself (console.error(\'[github-grid] ...:\', error)) so the stack trace is kept.',
+            }],
+        },
+    },
+    {
         files: ['eslint.config.js'],
         languageOptions: {globals: globals.node},
     },

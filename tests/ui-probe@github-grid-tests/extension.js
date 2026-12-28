@@ -137,6 +137,14 @@ export default class UiProbe extends Extension {
             indicator.menu.close(false);
         }
 
+        // Error boundary: a failing clock tick is logged with its stack trace.
+        indicator.onClockTick = async () => {
+            throw new Error('probe clock failure');
+        };
+        indicator._onClockTimer();
+        await wait(200);
+        delete indicator.onClockTick;
+
         // Clearing the username drops the loaded account (spec.md R7).
         indicator.showLoadedState('octocat', syntheticResult(34, 0));
         indicator._settings.set_string('username', '');

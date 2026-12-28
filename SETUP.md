@@ -60,4 +60,4 @@ scripts/package.sh            # writes dist/github-grid@walidozich.shell-extensi
 - `permission denied` running `tests/shell-runtime-smoke.sh` or `scripts/package.sh` in a clone: the script was committed without its executable bit. This happens when the repo lives on a drive where git ignores file modes (`git config core.fileMode` prints `false`, common on NTFS/FUSE mounts). Fix it in git, not just on disk: `git update-index --chmod=+x <script>`. `tests/repo-modes-smoke.sh` catches this.
 
 - `State: OUT OF DATE`: your GNOME major version is missing from `shell-version` in `metadata.json`.
-- `State: ERROR`: read the error with `journalctl --user -b | grep github-grid`.
+- `State: ERROR`, or something stops updating: read the error and its stack trace with `journalctl --user -b | grep -A8 github-grid`.
