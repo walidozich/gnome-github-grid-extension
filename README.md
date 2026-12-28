@@ -197,6 +197,7 @@ Run the local smoke tests with:
 ```bash
 pnpm lint
 bash tests/repo-modes-smoke.sh
+tests/package-smoke.sh
 gjs -m tests/schema-smoke.js
 gjs -m tests/metadata-smoke.js
 gjs -m tests/contributions-smoke.js
@@ -236,6 +237,7 @@ What the automated tests cover:
 | Suite | Covers |
 |---|---|
 | `tests/repo-modes-smoke.sh` | every shell script is committed executable |
+| `tests/package-smoke.sh` | the release zip contains exactly the shipped files, no compiled schema |
 | `tests/metadata-smoke.js` | `metadata.json`: uuid, user-facing version, supported GNOME versions, schema id |
 | `tests/schema-smoke.js` | the compiled settings schema: numeric ranges reject out-of-range values, defaults |
 | `tests/contributions-smoke.js` | parsing GitHub's markup, summaries, week columns, cache |

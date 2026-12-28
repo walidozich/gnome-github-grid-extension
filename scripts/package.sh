@@ -27,7 +27,11 @@ cp "$EXT_DIR/contributionData.js" "$STAGE_DIR/contributionData.js"
 cp "$EXT_DIR/localCommits.js" "$STAGE_DIR/localCommits.js"
 cp "$EXT_DIR/schemas/org.gnome.shell.extensions.github-grid.gschema.xml" \
   "$STAGE_DIR/schemas/org.gnome.shell.extensions.github-grid.gschema.xml"
+
+# Validate the schema, but don't ship the compiled binary - EGO compiles
+# schemas itself and flags pre-compiled gschemas.compiled in submissions.
 glib-compile-schemas --strict "$STAGE_DIR/schemas"
+rm -f "$STAGE_DIR/schemas/gschemas.compiled"
 
 rm -f "$ZIP_PATH"
 (cd "$STAGE_DIR" && zip -qr "$ZIP_PATH" .)

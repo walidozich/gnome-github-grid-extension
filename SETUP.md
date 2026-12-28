@@ -7,7 +7,7 @@ How to run, test, and package the GitHub Grid extension locally.
 - GNOME Shell 46 to 51 (Fedora 45 ships 51). Check with `gnome-shell --version`.
 - `gjs`, `glib-compile-schemas`, `gnome-extensions` (all ship with GNOME on Fedora).
 - `git` (only for the optional Local Commits feature, and for the tests).
-- `zip` (only for packaging).
+- `zip` and `unzip` (only for packaging and its test).
 - Node 24 and pnpm 10 (only for linting): `pnpm install`, then `pnpm lint`.
 
 No environment variables, database, or external accounts are needed. The extension reads public GitHub data and stores no credentials. To count private-repo work, enable "Include private contributions on my profile" at https://github.com/settings/profile.
@@ -35,6 +35,7 @@ gnome-extensions info github-grid@walidozich    # expect "State: ACTIVE"
 ```bash
 pnpm lint                             # ESLint
 bash tests/repo-modes-smoke.sh        # every shell script is committed executable
+tests/package-smoke.sh                # exact contents of the release zip (needs zip and unzip)
 gjs -m tests/schema-smoke.js          # settings schema ranges and defaults
 gjs -m tests/metadata-smoke.js        # metadata.json: version, GNOME versions, schema id
 gjs -m tests/contributions-smoke.js   # parsing and summary logic
