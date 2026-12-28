@@ -599,7 +599,7 @@ let session = null;
 export default class GithubGridExtension extends Extension {
     enable() {
         const settings = this.getSettings();
-        // Versions 2 and earlier could store a token in plaintext dconf; wipe it.
+        // Versions 3 and earlier could store a token in plaintext dconf; wipe it.
         if (settings.get_string('github-token') !== '')
             settings.reset('github-token');
 

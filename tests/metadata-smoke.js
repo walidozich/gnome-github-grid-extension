@@ -1,5 +1,6 @@
 // Tests metadata.json against what GNOME Shell and extensions.gnome.org read
-// (spec.md Project Facts: GNOME Shell 46 to 51; this work is version 3).
+// (spec.md Project Facts: GNOME Shell 46 to 51). extensions.gnome.org already
+// published version 3 (the June build), so this work is released as version 4.
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 import System from 'system';
@@ -21,7 +22,7 @@ function check(name, actual, expected) {
 }
 
 check('uuid matches the folder name', metadata.uuid, 'github-grid@walidozich');
-check('user-facing version-name', metadata['version-name'], '3');
+check('user-facing version-name', metadata['version-name'], '4');
 check('shell-version', metadata['shell-version'], ['46', '47', '48', '49', '50', '51']);
 check('settings-schema is defined in the schema file',
     schemaXml.includes(`id="${metadata['settings-schema']}"`), true);

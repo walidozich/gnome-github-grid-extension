@@ -48,7 +48,7 @@ STATE="$(dbus-run-session -- bash -c '
   gsettings set org.gnome.shell enabled-extensions "[\"$UUID\", \"$PROBE_UUID\"]"
   gsettings --schemadir "$EXT_DIR/schemas" \
     set org.gnome.shell.extensions.github-grid cached-result "$CACHE"
-  # Legacy token from version 2 or earlier; the extension must wipe it (spec.md R5).
+  # Legacy token from version 3 or earlier; the extension must wipe it (spec.md R5).
   gsettings --schemadir "$EXT_DIR/schemas" \
     set org.gnome.shell.extensions.github-grid github-token "fake-legacy-token"
   # Fresh-install default (spec.md R7), read before anything sets it.

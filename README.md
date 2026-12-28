@@ -176,7 +176,7 @@ The extension stores these settings:
 - `reminder-enabled`, `reminder-hour`, `reminder-minute` control the evening reminder; `reminder-last-sent` keeps it to once a day
 - `local-repo-folders` lists folders whose unpushed commits from today count toward today; empty turns it off
 - `cached-result` stores the last successful payload for faster startup
-- `github-token` is a legacy key: a token saved by version 2 or earlier is wiped on enable, and nothing reads it
+- `github-token` is a legacy key: a token saved by version 3 or earlier is wiped on enable, and nothing reads it
 
 ## Local Commits
 
