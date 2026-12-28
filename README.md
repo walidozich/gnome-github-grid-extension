@@ -145,7 +145,7 @@ If GNOME Shell appears to hold stale module state on Wayland after code changes,
 
 ## Screenshots
 
-Taken from the real extension in a headless GNOME Shell 51, with a synthetic year of data for a placeholder account `demo-user`.
+Taken from the real extension in a headless GNOME Shell 51, with a synthetic year of data for a placeholder account `demo-user`. Regenerate both with `scripts/screenshots.sh` (no network, does not touch your session).
 
 ### Popup
 
@@ -212,6 +212,7 @@ Run the GNOME Shell runtime smoke test with:
 
 ```bash
 tests/shell-runtime-smoke.sh
+tests/screenshots-smoke.sh
 ```
 
 It boots a throwaway headless GNOME Shell (isolated `HOME` and D-Bus session, your real session is untouched), enables the extension with a cached grid, and fails unless the extension reaches `ACTIVE` with no JS errors. A test-only probe extension (`tests/ui-probe@github-grid-tests`, never shipped) then feeds the real indicator a synthetic history and checks the top bar label, the evening reminder (none before the reminder time, exactly one after, none once the goal is met), the midnight rollover, the legacy token wipe, a real local commit raising today's count, the fresh-install username prompt, and the offline error state (the test blocks the network with a dead proxy, so it never reaches GitHub). Finally it opens the preferences window and fails on any JS or markup error. Set `PROBE_SCREENSHOT=/absolute/path.png` to also save a screenshot with the popup open. It tests against whatever `gnome-shell` is installed, so it catches both a missing `shell-version` entry and Shell APIs removed in a new release.
@@ -242,6 +243,7 @@ What the automated tests cover:
 | `tests/reminder-smoke.js` | when the evening reminder is due, its text |
 | `tests/local-commits-smoke.js` | the git scan against real temporary repos, including hostile repo config and shell characters in folder names |
 | `tests/shell-runtime-smoke.sh` | the real extension in headless GNOME Shell: loads `ACTIVE`, top bar label, reminder, midnight rollover, username prompt, offline error, token wipe, local commits, preferences window, errors logged with a stack trace, popup hints never cut off |
+| `tests/screenshots-smoke.sh` | `scripts/screenshots.sh` produces both README images at the expected sizes |
 
 Manual runtime checks (real session, real network) are documented in:
 
@@ -262,6 +264,7 @@ github-grid@walidozich/          # shipped to extensions.gnome.org
 │   └── org.gnome.shell.extensions.github-grid.gschema.xml
 └── stylesheet.css
 scripts/package.sh               # builds the EGO zip
+scripts/screenshots.sh           # regenerates dropdown.png and parameters.png (headless shell)
 tests/                           # gjs suites, headless runtime test, test-only probe extension
 ```
 

@@ -1,0 +1,6 @@
+{
+  "uuid": "screenshot-probe@github-grid-tests",
+  "name": "GitHub Grid screenshot probe",
+  "description": "Repository-only helper for scripts/screenshots.sh. Never shipped.",
+  "shell-version": ["46", "47", "48", "49", "50", "51"]
+}
