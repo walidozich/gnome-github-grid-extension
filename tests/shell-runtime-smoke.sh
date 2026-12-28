@@ -102,6 +102,8 @@ else
   expect_probe 'offline state="Unable to load @octocat."'
   expect_probe 'legacy-token-cleared=true'
   expect_probe 'met label="🔥 35 · 2/1" pending=false best="Personal best: 35 days"'
+  expect_probe 'range-hint cut=false text="Public contributions from '
+  expect_probe 'long-error-hint cut=false'
   expect_probe 'pending label="🔥 34 · 0/1" pending=true best="Personal best: 34 days"'
   expect_probe 'reminder 19:59 count=0'
   expect_probe 'reminder 20:00 count=1 title="Streak at risk" body="Your 34-day streak ends at midnight. 0/1 today."'

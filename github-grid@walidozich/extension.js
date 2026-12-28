@@ -2,6 +2,7 @@ import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
+import Pango from 'gi://Pango';
 import Soup from 'gi://Soup';
 import St from 'gi://St';
 
@@ -121,6 +122,12 @@ class GithubGridIndicator extends PanelMenu.Button {
             text: '',
             style_class: 'github-grid-hint',
             x_align: Clutter.ActorAlign.START,
+        });
+        // Hints (date range, cache notice, error details) wrap instead of being cut off.
+        this._hintLabel.clutter_text.set({
+            line_wrap: true,
+            line_wrap_mode: Pango.WrapMode.WORD_CHAR,
+            ellipsize: Pango.EllipsizeMode.NONE,
         });
 
         this._summaryLabel = new St.Label({

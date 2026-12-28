@@ -82,6 +82,19 @@ export default class UiProbe extends Extension {
         indicator.showLoadedState('octocat', syntheticResult(34, 2));
         report('met', indicator);
 
+        // Popup hint text must be shown whole, never cut off with an ellipsis.
+        const hintCut = async () => {
+            await wait(300);
+            return indicator._hintLabel.clutter_text.get_layout().is_ellipsized();
+        };
+        indicator.menu.open(false);
+        console.log(`PROBE range-hint cut=${await hintCut()} text=${JSON.stringify(indicator._hintLabel.text)}`);
+        indicator.showErrorState('Unable to load @octocat.',
+            'Error resolving \u201capi.github.com\u201d: Temporary failure in name resolution while loading the contributions page');
+        console.log(`PROBE long-error-hint cut=${await hintCut()}`);
+        indicator.menu.close(false);
+        await wait(300);
+
         indicator.showLoadedState('octocat', syntheticResult(34, 0));
         report('pending', indicator);
 
