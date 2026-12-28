@@ -3,6 +3,7 @@
   "name": "GitHub Grid",
   "description": "Shows a GitHub-style contribution grid for a configured account.",
   "version": 2,
+  "version-name": "3",
   "shell-version": [
     "46",
     "47",
