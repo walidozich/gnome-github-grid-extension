@@ -238,7 +238,7 @@ What the automated tests cover:
 |---|---|
 | `tests/repo-modes-smoke.sh` | every shell script is committed executable |
 | `tests/package-smoke.sh` | the release zip contains exactly the shipped files, no compiled schema |
-| `tests/metadata-smoke.js` | `metadata.json`: uuid, user-facing version, supported GNOME versions, schema id |
+| `tests/metadata-smoke.js` | `metadata.json`: uuid, no hand-written version label, supported GNOME versions, schema id |
 | `tests/schema-smoke.js` | the compiled settings schema: numeric ranges reject out-of-range values, defaults |
 | `tests/contributions-smoke.js` | parsing GitHub's markup, summaries, week columns, cache |
 | `tests/motivation-smoke.js` | current/longest streak, rest days, today status, goal, personal best, week vs week, local commits added to today |

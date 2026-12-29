@@ -53,7 +53,7 @@ Original version 1 checklist, kept as history. Features added since (streak and 
 
 - [x] Add a username setting.
 - [x] Add a refresh interval setting.
-- [x] Add an optional token setting. (Removed in version 4: no token is stored; see README "Private Contributions".)
+- [x] Add an optional token setting. (Removed after the June 2026 build: no token is stored; see README "Private Contributions".)
 - [x] Create a preferences UI.
 - [x] Load settings inside the extension.
 
