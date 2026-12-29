@@ -113,6 +113,7 @@ else
   expect_probe 'local label="🔥 35 · 1/1" pending=false'
   expect_probe 'local-line="Local unpushed today: 1 (1 repo scanned)"'
   expect_probe 'cleared label="GH" state="Set your GitHub username to start." loaded=false'
+  expect_probe 'menu-signal before-destroy=1 after-destroy=0'
   expect_probe 'done'
   # The clock error boundary must log the error with a stack frame, not just the message.
   if grep -A3 -F 'clock tick failed' "$LOG" | grep -qE 'probe clock failure' \

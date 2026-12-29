@@ -244,7 +244,7 @@ What the automated tests cover:
 | `tests/motivation-smoke.js` | current/longest streak, rest days, today status, goal, personal best, week vs week, local commits added to today |
 | `tests/reminder-smoke.js` | when the evening reminder is due, its text |
 | `tests/local-commits-smoke.js` | the git scan against real temporary repos, including hostile repo config and shell characters in folder names |
-| `tests/shell-runtime-smoke.sh` | the real extension in headless GNOME Shell: loads `ACTIVE`, top bar label, reminder, midnight rollover, username prompt, offline error, token wipe, local commits, preferences window, errors logged with a stack trace, popup hints never cut off |
+| `tests/shell-runtime-smoke.sh` | the real extension in headless GNOME Shell: loads `ACTIVE`, top bar label, reminder, midnight rollover, username prompt, offline error, token wipe, local commits, preferences window, errors logged with a stack trace, popup hints never cut off, menu signal disconnected on teardown |
 | `tests/screenshots-smoke.sh` | `scripts/screenshots.sh` produces both README images at the expected sizes |
 
 Manual runtime checks (real session, real network) are documented in:

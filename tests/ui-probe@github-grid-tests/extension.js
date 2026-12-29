@@ -164,6 +164,21 @@ export default class UiProbe extends Extension {
         await wait(200);
         console.log(`PROBE cleared ${stateOf()} loaded=${indicator._lastLoaded !== null}`);
 
+        // Teardown: destroy() disconnects the menu handler (EGO-L-003). Uses a second
+        // indicator, because disabling the extension would also restart this probe.
+        const extra = new indicator.constructor(indicator._settings, indicator._session, () => {});
+        const extraMenu = extra.menu;
+        let scans = 0;
+        extra.refreshLocalCommits = async () => {
+            scans += 1;
+        };
+        extra._lastLocalScanUs = -Infinity;
+        extraMenu.emit('open-state-changed', true);
+        const before = scans;
+        extra.destroy();
+        extraMenu.emit('open-state-changed', true);
+        console.log(`PROBE menu-signal before-destroy=${before} after-destroy=${scans - before}`);
+
         console.log('PROBE done');
     }
 

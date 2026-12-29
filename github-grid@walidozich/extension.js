@@ -193,7 +193,7 @@ class GithubGridIndicator extends PanelMenu.Button {
         this.menu.addMenuItem(prefsItem);
 
         // Re-count local commits when the popup opens, at most once a minute.
-        this.menu.connect('open-state-changed', (menu, isOpen) => {
+        this._menuSignalId = this.menu.connect('open-state-changed', (menu, isOpen) => {
             if (isOpen && GLib.get_monotonic_time() - this._lastLocalScanUs > 60 * GLib.USEC_PER_SEC)
                 void this.refreshLocalCommits();
         });
@@ -574,6 +574,8 @@ class GithubGridIndicator extends PanelMenu.Button {
         this._notificationSource?.destroy();
         this._notificationSource = null;
 
+        this.menu.disconnect(this._menuSignalId);
+        this._menuSignalId = null;
         this._settings.disconnectObject(this);
         this._clearGrid();
         this._content.destroy_all_children();
