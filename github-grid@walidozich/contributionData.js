@@ -10,8 +10,22 @@ export function isValidUsername(username) {
     return USERNAME_PATTERN.test(username);
 }
 
-export function buildContributionsUrl(username) {
-    return `https://github.com/users/${encodeURIComponent(username)}/contributions`;
+// Without a date: the rolling last year, ending at the current UTC day.
+// With a date: the whole calendar year containing it, including local "today".
+export function buildContributionsUrl(username, date = null) {
+    const url = `https://github.com/users/${encodeURIComponent(username)}/contributions`;
+    return date ? `${url}?from=${date}&to=${date}` : url;
+}
+
+// East of UTC the default calendar lacks the local today for the first hours
+// after midnight (spec.md R8). `fetchYear(date)` loads the dated calendar.
+export async function completeToday(days, today, fetchYear) {
+    const {to} = getContributionRange(days);
+    if (days.length === 0 || to >= today)
+        return days;
+
+    const missing = (await fetchYear(today)).filter(day => day.date > to && day.date <= today);
+    return [...days, ...missing];
 }
 
 export function getContributionRange(days) {

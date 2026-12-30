@@ -160,6 +160,7 @@ Top bar: current streak and today's progress toward a goal of 3, in amber becaus
 ## How It Works
 
 - The extension fetches public contribution data from GitHub's contributions endpoint
+- GitHub's calendar ends at the current UTC day; when your local date is already a day ahead, a second request loads today's count
 - It parses GitHub's current contribution markup and extracts real counts from the tooltip elements associated with each day cell
 - It renders the data as week columns in a GNOME Shell popup
 - It summarizes the visible range with total contributions, peak day, and longest streak
@@ -201,6 +202,7 @@ tests/package-smoke.sh
 gjs -m tests/schema-smoke.js
 gjs -m tests/metadata-smoke.js
 gjs -m tests/contributions-smoke.js
+gjs -m tests/today-fetch-smoke.js
 gjs -m tests/motivation-smoke.js
 gjs -m tests/reminder-smoke.js
 gjs -m tests/local-commits-smoke.js
@@ -241,6 +243,7 @@ What the automated tests cover:
 | `tests/metadata-smoke.js` | `metadata.json`: uuid, no hand-written version label, supported GNOME versions, schema id |
 | `tests/schema-smoke.js` | the compiled settings schema: numeric ranges reject out-of-range values, defaults |
 | `tests/contributions-smoke.js` | parsing GitHub's markup, summaries, week columns, cache |
+| `tests/today-fetch-smoke.js` | the extra request for the local today when GitHub's calendar (UTC) does not have it yet |
 | `tests/motivation-smoke.js` | current/longest streak, rest days, today status, goal, personal best, week vs week, local commits added to today |
 | `tests/reminder-smoke.js` | when the evening reminder is due, its text |
 | `tests/local-commits-smoke.js` | the git scan against real temporary repos, including hostile repo config and shell characters in folder names |

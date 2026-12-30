@@ -39,6 +39,7 @@ tests/package-smoke.sh                # exact contents of the release zip (needs
 gjs -m tests/schema-smoke.js          # settings schema ranges and defaults
 gjs -m tests/metadata-smoke.js        # metadata.json: uuid, GNOME versions, schema id
 gjs -m tests/contributions-smoke.js   # parsing and summary logic
+gjs -m tests/today-fetch-smoke.js     # local today when GitHub is still on yesterday (UTC)
 gjs -m tests/motivation-smoke.js      # streak, goal, rest-day, week rules
 gjs -m tests/reminder-smoke.js        # evening reminder rules
 gjs -m tests/local-commits-smoke.js   # local commit scan, against real temp git repos

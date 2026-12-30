@@ -10,6 +10,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {
     buildContributionsUrl,
     buildWeekColumns,
+    completeToday,
     computeStreaks,
     formatContributionLabel,
     formatPanelLabel,
@@ -44,10 +45,10 @@ const VERTICAL_BOX = GObject.Object.find_property.call(St.BoxLayout, 'orientatio
     ? {orientation: Clutter.Orientation.VERTICAL}
     : {vertical: true};
 
-async function fetchContributions(session, username) {
+async function fetchDays(session, url) {
     Gio._promisify(Soup.Session.prototype, 'send_and_read_async', 'send_and_read_finish');
 
-    const message = Soup.Message.new('GET', buildContributionsUrl(username));
+    const message = Soup.Message.new('GET', url);
     message.request_headers.append('User-Agent', 'github-grid-gnome-extension');
 
     const bytes = await session.send_and_read_async(
@@ -61,9 +62,16 @@ async function fetchContributions(session, username) {
         throw new Error(`GitHub returned HTTP ${statusCode}`);
 
     const svg = DECODER.decode(bytes.get_data());
-    let days = parseContributionSvg(svg);
-    if (days.length === 0)
-        days = parseContributionHtml(svg);
+    const days = parseContributionSvg(svg);
+    return days.length > 0 ? days : parseContributionHtml(svg);
+}
+
+async function fetchContributions(session, username, today) {
+    const days = await completeToday(
+        await fetchDays(session, buildContributionsUrl(username)),
+        today,
+        date => fetchDays(session, buildContributionsUrl(username, date))
+    );
 
     const {total, maxCount, longestStreak} = summarizeContributions(days);
     const range = getContributionRange(days);
@@ -234,7 +242,8 @@ class GithubGridIndicator extends PanelMenu.Button {
         this.showLoadingState(username);
 
         try {
-            const result = await fetchContributions(this._session, username);
+            const today = GLib.DateTime.new_now_local().format('%Y-%m-%d');
+            const result = await fetchContributions(this._session, username, today);
             if (requestSerial !== this._requestSerial)
                 return;
 
